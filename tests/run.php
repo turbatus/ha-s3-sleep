@@ -35,6 +35,7 @@ putenv('HA_S3_SLEEP_HOSTNAME=unraid-test');
 
 require dirname(__DIR__) . '/src/include/bootstrap.php';
 require __DIR__ . '/harness.php';
+require __DIR__ . '/support.php';
 
 $files = glob(__DIR__ . '/test_*.php') ?: [];
 sort($files);
