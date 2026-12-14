@@ -1,0 +1,16 @@
+# Build output
+/build/
+/dist/
+/release/
+*.txz
+
+# Local tooling
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Never commit runtime state or secrets
+*.local.cfg
+secrets.cfg
