@@ -7,11 +7,6 @@ use HaS3Sleep\Interfaces;
 use HaS3Sleep\Logger;
 use HaS3Sleep\Result;
 
-function quietLogger(): Logger
-{
-    return new Logger(testScratchDir('logs') . '/test.log');
-}
-
 test('interfaces: detects only physical Ethernet NICs', function (): void {
     resetSysfs();
 

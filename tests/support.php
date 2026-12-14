@@ -5,7 +5,6 @@ declare(strict_types=1);
 use HaS3Sleep\Paths;
 use HaS3Sleep\Result;
 use HaS3Sleep\Runner;
-
 /**
  * Test doubles and fixture builders shared by the suite.
  */
@@ -100,10 +99,14 @@ final class FakeRunner extends Runner
     }
 }
 
+function quietLogger(): \HaS3Sleep\Logger
+{
+    return new \HaS3Sleep\Logger(testScratchDir('logger') . '/test.log');
+}
+
 function resetSysfs(): void
 {
     $net = Paths::sysfs() . '/class/net';
-
     if (is_dir($net)) {
         removeTree($net);
     }
