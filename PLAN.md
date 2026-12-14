@@ -12,7 +12,7 @@ page with debug logging.
   (placeholder, replace before release)
 - **License:** MIT (vendored dependencies keep their own MIT notices)
 - **Version:** `2026.12.14` (initial)
-- **Status:** research + plan. No plugin code written yet.
+- **Status:** implemented; tests pass (149 passed, 670 assertions). Manual S3/WoL hardware checklist remains in `docs/manual-checklist.md`.
 
 ---
 
@@ -26,8 +26,8 @@ page with debug logging.
 | System access | Local files and CLIs are authoritative. Optional **read-only** Unraid API (user-provided key) enriches status. All probing goes through one internal PHP layer. |
 | MQTT | **Vendored `php-mqtt/client`** (MIT) plus `psr/log` and `myclabs/php-enum`. No Composer/pip/network at runtime, no `mosquitto_*` binaries, no passwords in `argv`. |
 | HTTP | PHP built-in server (`php -S`) child. Default bind `127.0.0.1`. |
-| Daemon | Bash supervisor (`ha-s3-sleep-supervisor`) managing two independently enabled PHP children: MQTT and HTTP. One shared request handler with a single-flight lock. |
-| Sleep engine | PHP CLI (`cli.php request` / `cli.php sequence`), run as root. Detached sequence process via `setsid`. |
+| Daemon | Bash supervisor (`scripts/ha-s3-sleep`) managing two independently enabled PHP children: MQTT and HTTP. One shared request handler with a single-flight lock. |
+| Sleep engine | PHP CLI (`cli.php sleep` submits, `cli.php sequence` runs), detached via `setsid`. |
 | Shell | `rc.ha-s3-sleep`, supervisor, CLI wrapper, `.plg` hooks, `build.sh`: `set -euo pipefail`, shellcheck-clean. |
 | Array stop/start | **Out of scope for v1.** The array stays started. v1.1 will use the Unraid API `array.setState`. No `emcmd`/CSRF path. |
 | Per-VM mode overrides | Deferred to v1.1. v1 uses one global VM mode + include/exclude. |
