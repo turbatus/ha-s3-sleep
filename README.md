@@ -13,6 +13,8 @@ The runtime is the stock PHP 8.4 CLI. The MQTT client is vendored; no Python, Co
 
 ## Install
 
+See the full [deployment procedure](docs/deployment.md) for release publication, BIOS checks, verification and rollback.
+
 1. In Unraid, go to **Plugins → Install Plugin**.
 2. Paste `https://raw.githubusercontent.com/turbatus/ha-s3-sleep/main/ha-s3-sleep.plg`.
 3. Open **Settings → HA S3 sleep** (icon: crescent moon).

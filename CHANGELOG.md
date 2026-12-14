@@ -11,3 +11,5 @@
 - Optional VM pause/shutdown/hibernate and Docker stop/pause with restore, exclusion lists and failure policies.
 - Single-flight sleep sequence with rollback, crash recovery and dry-run mode.
 - PHP 8.4 runtime with vendored `php-mqtt/client`; no Python or Composer needed.
+- Gigabyte B550 S3 workaround: disables wake on the AMD GPP PCIe bridges at daemon startup and array start.
+- Realtek WoL workaround: toggles `wol d` then `wol g` when arming, because some RTL8125/`r8169` chips keep reporting `g` with stale PME state.

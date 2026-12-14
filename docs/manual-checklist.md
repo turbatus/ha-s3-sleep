@@ -15,6 +15,8 @@ Automated tests cover configuration parsing, MQTT message handling, discovery pa
 - [ ] The settings table shows the expected MAC address for every physical NIC.
 - [ ] `Test WoL (probe)` succeeds; `Test WoL` with "Apply changes for real" sets `Wake-on: g`.
 - [ ] After a real sleep, the magic packet sent from a second machine wakes the server without touching the power button.
+- [ ] Realtek RTL8125/`r8169`: WoL still works after the driver is re-armed with `wol d` then `wol g`; `ethtool eth0` reports `Wake-on: g` after wake.
+- [ ] Gigabyte B550: the plugin's GPP quirk disables wake on `0000:00:01.1` and `0000:00:03.1`; `grep -E 'GPP0|GPP8' /proc/acpi/wakeup` shows `*disabled`, USB wake lines stay enabled.
 - [ ] Bond and bridge members are handled; bridge masters are not armed.
 
 ## Workloads

@@ -12,7 +12,7 @@ page with debug logging.
   (placeholder, replace before release)
 - **License:** MIT (vendored dependencies keep their own MIT notices)
 - **Version:** `2026.12.14` (initial)
-- **Status:** implemented; tests pass (156 passed, 695 assertions). Manual S3/WoL hardware checklist remains in `docs/manual-checklist.md`.
+- **Status:** finalized. Tests pass (156 passed, 697 assertions). Real S3 verified on Gigabyte B550I AORUS PRO AX after applying the GPP bridge quirk; wake-on-LAN verification is the last hardware check in `docs/manual-checklist.md`.
 
 ---
 
