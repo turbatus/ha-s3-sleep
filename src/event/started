@@ -16,4 +16,5 @@ if [[ ! -f /etc/cron.d/ha-s3-sleep ]]; then
 fi
 
 chmod +x "$PLUGIN_DIR"/scripts/* 2>/dev/null || true
+"$PLUGIN_DIR/scripts/ha-s3-sleep-gpp-quirk" 2>/dev/null || true
 "$PLUGIN_DIR/scripts/ha-s3-sleep" start

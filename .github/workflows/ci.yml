@@ -35,7 +35,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck src/scripts/ha-s3-sleep src/scripts/rc.ha-s3-sleep src/scripts/ha-s3-sleep-watchdog src/event/started src/event/stopping tools/build.sh
+          shellcheck src/scripts/ha-s3-sleep src/scripts/rc.ha-s3-sleep src/scripts/ha-s3-sleep-watchdog src/scripts/ha-s3-sleep-gpp-quirk src/event/started src/event/stopping tools/build.sh
 
       - name: Validate the PLG XML
         run: |

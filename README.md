@@ -34,6 +34,12 @@ Optional HTTP control is off by default. When enabled, a bearer token is generat
 
 Any failure before suspend rolls back what was stopped. A crash leaves a record in `/var/local/ha-s3-sleep/workloads.json`, restored on the next daemon start. This record cannot survive a power loss while suspended: a host that loses power must be restored manually.
 
+## Gigabyte B550 note
+
+On Gigabyte B550 boards such as the B550I AORUS PRO AX, S3 can wedge the firmware because the AMD GPP PCIe bridges (`1022:1483`, normally `0000:00:01.1` and `0000:00:03.1`) are left wake-enabled. The plugin disables wake on those two bridges at daemon startup; it does not touch USB wake, the power button or NIC WoL. Keep the BIOS "Wake on LAN" option enabled and "ErP Ready" disabled if you want magic-packet wake.
+
+If WoL still does not wake the host after S3, toggle the NIC with `ethtool -s eth0 wol d && ethtool -s eth0 wol g` and send the magic packet from another machine on the same Layer 2 network. The plugin now performs that toggle each time it arms WoL.
+
 ## Safe defaults
 
 MQTT discovery on; HTTP off and bound to `127.0.0.1`; Unraid API off; VM/Docker handling off; array stop/start not implemented in v1; debug logging off; persistent log off; WoL armed and required.

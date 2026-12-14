@@ -1,0 +1,30 @@
+#!/bin/bash
+# Gigabyte B550 S3 quirk: disable wake on the AMD GPP PCIe bridges.
+#
+# On B550 boards (including B550I AORUS PRO AX) GPP0 -> NVMe and GPP8 -> GPU
+# can fire a wake event immediately after entering S3, after which the firmware
+# wedges so hard that even the reset button does nothing. Disabling wake on
+# those two 1022:1483 bridges makes deep S3 work while leaving USB keyboard,
+# power button and NIC WoL wake intact.
+set -euo pipefail
+
+for bdf in 0000:00:01.1 0000:00:03.1; do
+    dev="/sys/bus/pci/devices/$bdf"
+
+    [[ -d "$dev" ]] || continue
+
+    vendor="$(cat "$dev/vendor" 2>/dev/null || true)"
+    device="$(cat "$dev/device" 2>/dev/null || true)"
+
+    # Only touch the known AMD GPP bridge, never an unrelated device at the
+    # same address on another board.
+    if [[ "$vendor" != "0x1022" || "$device" != "0x1483" ]]; then
+        continue
+    fi
+
+    if [[ -f "$dev/power/wakeup" ]]; then
+        printf 'disabled\n' > "$dev/power/wakeup" 2>/dev/null || true
+    fi
+done
+
+exit 0

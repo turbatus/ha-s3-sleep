@@ -327,6 +327,10 @@ class Interfaces
         $lastError = '';
 
         for ($attempt = 1; $attempt <= 2; $attempt++) {
+            // Realtek r8169/RTL8125 commonly keeps reporting "g" while its
+            // PME logic is stale. Toggling off then on reprograms the chip.
+            $this->runner->run(['ethtool', '-s', $name, 'wol', 'd'], 10);
+
             $set = $this->runner->run(['ethtool', '-s', $name, 'wol', 'g'], 10);
 
             if (!$set->ok()) {

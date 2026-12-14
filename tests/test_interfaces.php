@@ -123,6 +123,8 @@ test('interfaces: arms WoL and verifies the result', function (): void {
     assertTrue($results[0]['ok']);
     assertSame('g', $results[0]['current']);
     assertTrue($armed);
+    assertSame(['ethtool', '-s', 'eth0', 'wol', 'd'], $runner->calls[0]);
+    assertSame(['ethtool', '-s', 'eth0', 'wol', 'g'], $runner->calls[1]);
 });
 
 test('interfaces: WoL verification retries once and reports failure', function (): void {

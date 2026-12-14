@@ -214,6 +214,9 @@ supervise() {
 
     log 'Supervisor started'
 
+    # Known Gigabyte B550 S3 workaround: disable wake on the AMD GPP bridges.
+    "$PLUGIN_DIR/scripts/ha-s3-sleep-gpp-quirk" >> "$LOG_FILE" 2>&1 || true
+
     # A crash during the last sleep can leave workloads stopped; restore them
     # before any listener starts accepting new commands.
     "$PHP_BIN" "$CLI" recover >> "$LOG_FILE" 2>&1 || true

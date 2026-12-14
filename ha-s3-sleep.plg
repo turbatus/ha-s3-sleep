@@ -3,7 +3,7 @@
 <!ENTITY name        "ha-s3-sleep">
 <!ENTITY author      "turbatus">
 <!ENTITY version     "2026.12.14">
-<!ENTITY sha256      "55b7186b7caa02fdb79f0d003db8a136c066b1ab5073b1f9e9aeaedc566c8243">
+<!ENTITY sha256      "686dfc0c0a3c8347317d930905ac5e2583eb27586591d89adadb4833bcefd8eb">
 <!ENTITY txz         "ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
 <!ENTITY txzURL      "https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.14/ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
 <!ENTITY github      "turbatus/ha-s3-sleep">
