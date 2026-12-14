@@ -164,6 +164,7 @@ function resetRuntimeFiles(): void
         Paths::workloadsFile(),
         Paths::lockFile(),
         Paths::lockFile() . '.guard',
+        Paths::stopFlag(),
         Paths::logFile(),
         Paths::logFile() . '.1',
         Paths::persistLogFile(),
