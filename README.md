@@ -77,4 +77,4 @@ Uninstall stops the daemon, removes HA discovery entities and the retained avail
 
 ## Support and license
 
-Support URL is a placeholder (`https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/`) and must be replaced before submitting to Community Applications. Project: <https://github.com/turbatus/ha-s3-sleep>. Licensed under MIT; vendored library licences are in `src/vendor/LICENSES/`.
+Support URL: <https://github.com/turbatus/ha-s3-sleep>. Project: <https://github.com/turbatus/ha-s3-sleep>. Licensed under MIT; vendored library licences are in `src/vendor/LICENSES/`.

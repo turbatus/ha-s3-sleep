@@ -8,8 +8,7 @@ page with debug logging.
 - **Author:** `turbatus`
 - **Plugin name:** `HA S3 sleep`
 - **Slug:** `ha-s3-sleep`
-- **Support URL:** `https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/`
-  (placeholder, replace before release)
+- **Support URL:** `https://github.com/turbatus/ha-s3-sleep` ✅
 - **License:** MIT (vendored dependencies keep their own MIT notices)
 - **Version:** `2026.12.14` (initial)
 - **Status:** finalized. Tests pass (156 passed, 697 assertions). Real S3 verified on Gigabyte B550I AORUS PRO AX after applying the GPP bridge quirk; wake-on-LAN verification is the last hardware check in `docs/manual-checklist.md`.
@@ -956,7 +955,7 @@ ha-s3-sleep/
   ```
   REPO="turbatus/ha-s3-sleep"
   AUTHOR="turbatus"
-  SUPPORT_URL="https://forums.unraid.net/topic/YOUR-SUPPORT-THREAD/"
+  SUPPORT_URL="https://github.com/turbatus/ha-s3-sleep"
   PLUGIN_NAME="HA S3 sleep"
   PLUGIN_SLUG="ha-s3-sleep"
   VERSION="${1:-2026.12.14}"
@@ -1113,9 +1112,7 @@ before implementation.
 - Repo: `turbatus/ha-s3-sleep` ✅
 - Author: `turbatus` ✅
 - Plugin name: `HA S3 sleep` ✅
-- Support URL: **placeholder** —
-  `https://forums.unraid.net/topic/YOUR-SUPPORT-THREAD/`; replace before
-  publishing to Community Applications.
+- Support URL: `https://github.com/turbatus/ha-s3-sleep` ✅
 
 ### 15.3 Deferred backlog
 

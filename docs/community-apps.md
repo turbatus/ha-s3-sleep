@@ -2,13 +2,12 @@
 
 Before submitting to Community Applications:
 
-1. Replace the placeholder support URL in `ha-s3-sleep.plg.template` and regenerate `ha-s3-sleep.plg` with `tools/build.sh`:
-   `support="https://forums.unraid.net/topic/YOUR-REAL-THREAD/"`.
+1. The support URL is already set to `https://github.com/turbatus/ha-s3-sleep` in `ha-s3-sleep.plg.template` and the generated `.plg`. Regenerate with `tools/build.sh` if you change it.
 2. Create a GitHub release for the version in `src/lib/Version.php` and upload **the exact** `dist/ha-s3-sleep-package-<version>-x86_64-1.txz` whose SHA256 is embedded in the `.plg`.
 3. The CA template should use:
    - Plugin URL: `https://raw.githubusercontent.com/turbatus/ha-s3-sleep/main/ha-s3-sleep.plg`
    - Project: `https://github.com/turbatus/ha-s3-sleep`
-   - Support: your real forum thread URL
+   - Support: `https://github.com/turbatus/ha-s3-sleep`
    - Category: `Storage:` or `System:`; icon `moon`
 4. The `.plg` declares `min="7.4.0"` and also checks `/etc/unraid-version` before installing. Do not add 6.x compatibility code.
 5. Only read-only Unraid API status is used, with a user-supplied key. There are no API mutations in v1.

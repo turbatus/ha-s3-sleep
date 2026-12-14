@@ -21,7 +21,7 @@
         pluginURL="&pluginURL;"
         icon="moon"
         min="7.4.0"
-        support="https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/"
+        support="https://github.com/turbatus/ha-s3-sleep"
         project="https://github.com/&github;"
         readme="https://github.com/&github;#readme">
 

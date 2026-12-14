@@ -108,7 +108,7 @@ The hash in the `.plg` must match the `.txz` exactly.
    https://raw.githubusercontent.com/turbatus/ha-s3-sleep/main/ha-s3-sleep.plg
    ```
 
-5. Before submitting to Community Applications, replace the placeholder support URL in `ha-s3-sleep.plg.template` and rebuild. See `docs/community-apps.md`.
+5. The release and asset for `2026.12.14` are published; verify the SHA256 in the `.plg` before submission. See `docs/community-apps.md`.
 
 ## 5. Install on Unraid
 
@@ -319,4 +319,4 @@ Then uninstall from Plugin Manager. If a sleep wedges the machine, hard power-cy
 | `/var/log/ha-s3-sleep.log` | RAM log |
 | `/usr/local/emhttp/plugins/ha-s3-sleep/` | Installed plugin |
 
-Support URL is still a placeholder and must be replaced before Community Applications submission.
+Support URL: `https://github.com/turbatus/ha-s3-sleep`. The plugin is ready for Community Applications submission.
