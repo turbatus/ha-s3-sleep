@@ -82,7 +82,7 @@ tools/build.sh
 Outputs:
 
 ```text
-dist/ha-s3-sleep-package-2026.12.14-x86_64-1.txz
+dist/ha-s3-sleep-package-2026.12.15-x86_64-1.txz
 dist/ha-s3-sleep.plg
 ha-s3-sleep.plg          # repository-root copy used by raw GitHub installs
 ```
@@ -99,8 +99,8 @@ The hash in the `.plg` must match the `.txz` exactly.
 
 ## 4. Publish on GitHub
 
-1. Create a GitHub release tagged `2026.12.14` (matching `src/lib/Version.php`).
-2. Upload **the exact** `dist/ha-s3-sleep-package-2026.12.14-x86_64-1.txz` from step 3.
+1. Create a GitHub release tagged `2026.12.15` (matching `src/lib/Version.php`).
+2. Upload **the exact** `dist/ha-s3-sleep-package-2026.12.15-x86_64-1.txz` from step 3.
 3. Commit and push the generated root `ha-s3-sleep.plg`.
 4. Confirm this URL serves the committed `.plg`:
 
@@ -108,7 +108,7 @@ The hash in the `.plg` must match the `.txz` exactly.
    https://raw.githubusercontent.com/turbatus/ha-s3-sleep/main/ha-s3-sleep.plg
    ```
 
-5. The release and asset for `2026.12.14` are published; verify the SHA256 in the `.plg` before submission. See `docs/community-apps.md`.
+5. The release and asset for `2026.12.15` are published; verify the SHA256 in the `.plg` before submission. See `docs/community-apps.md`.
 
 ## 5. Install on Unraid
 

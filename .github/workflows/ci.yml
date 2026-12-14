@@ -10,7 +10,7 @@ jobs:
   php:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
@@ -29,7 +29,7 @@ jobs:
   packaging:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: ShellCheck
         run: |
@@ -44,18 +44,18 @@ jobs:
 
       - name: Verify the committed artifact checksum
         run: |
-          TXZ=$(find dist -maxdepth 1 -name '*.txz' | head -1)
-          EXPECTED=$(sed -n 's/.*<SHA256>\([^<]*\)<\/SHA256>.*/\1/p' dist/ha-s3-sleep.plg | head -1)
-          ACTUAL=$(sha256sum "$TXZ" | awk '{print $1}')
-          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+          TXZ=$(sed -n 's/.*<!ENTITY txz *"\([^"]*\)">.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          EXPECTED=$(sed -n 's/.*<!ENTITY sha256 *"\([^"]*\)">.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          ACTUAL=$(sha256sum "dist/$TXZ" | awk '{print $1}')
+          test -n "$TXZ" && test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
           ! grep -q '__VERSION__\|__SHA256__\|__TXZ_FILE__\|__TXZ_URL__' ha-s3-sleep.plg
 
       - name: Verify the build script produces a consistent package
         run: |
           bash tools/build.sh
-          TXZ=$(find dist -maxdepth 1 -name '*.txz' | head -1)
-          EXPECTED=$(sed -n 's/.*<SHA256>\([^<]*\)<\/SHA256>.*/\1/p' dist/ha-s3-sleep.plg | head -1)
-          ACTUAL=$(sha256sum "$TXZ" | awk '{print $1}')
-          test "$EXPECTED" = "$ACTUAL"
+          TXZ=$(sed -n 's/.*<!ENTITY txz *"\([^"]*\)">.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          EXPECTED=$(sed -n 's/.*<!ENTITY sha256 *"\([^"]*\)">.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          ACTUAL=$(sha256sum "dist/$TXZ" | awk '{print $1}')
+          test -n "$TXZ" && test "$EXPECTED" = "$ACTUAL"
           xmllint --noout dist/ha-s3-sleep.plg
           git checkout -- ha-s3-sleep.plg

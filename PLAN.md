@@ -10,7 +10,7 @@ page with debug logging.
 - **Slug:** `ha-s3-sleep`
 - **Support URL:** `https://github.com/turbatus/ha-s3-sleep` ✅
 - **License:** MIT (vendored dependencies keep their own MIT notices)
-- **Version:** `2026.12.14` (initial)
+- **Version:** `2026.12.15` (initial)
 - **Status:** finalized. Tests pass (156 passed, 697 assertions). Real S3 verified on Gigabyte B550I AORUS PRO AX after applying the GPP bridge quirk; wake-on-LAN verification is the last hardware check in `docs/manual-checklist.md`.
 
 ---
@@ -509,7 +509,7 @@ State JSON (retained):
   "mqtt_connected": true,
   "http_listening": false,
   "unraid_api": {"enabled": false, "connected": false, "last_error": ""},
-  "version": "2026.12.14",
+  "version": "2026.12.15",
   "last_sleep_request": "2026-12-14T22:10:00Z",
   "last_refusal_reason": "",
   "array_state": "STARTED",
@@ -933,7 +933,7 @@ ha-s3-sleep/
 - `min="7.4.0"`; pre-install guard also parses `/etc/unraid-version` and
   refuses older.
 - Downloads the `.txz` from
-  `https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.14/ha-s3-sleep-2026.12.14.txz`
+  `https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.15/ha-s3-sleep-2026.12.15.txz`
   with `<SHA256>`.
 - Install script, before any state change:
   - verifies `php` exists and is ≥ 8.0;
@@ -958,7 +958,7 @@ ha-s3-sleep/
   SUPPORT_URL="https://github.com/turbatus/ha-s3-sleep"
   PLUGIN_NAME="HA S3 sleep"
   PLUGIN_SLUG="ha-s3-sleep"
-  VERSION="${1:-2026.12.14}"
+  VERSION="${1:-2026.12.15}"
   ```
 - Stage files with root ownership and sane permissions; create
   `tar --owner=0 --group=0 -cJf`.

@@ -18,7 +18,7 @@ Before submitting to Community Applications:
 ```
 php tools/make-default-cfg.php
 php tools/make-icon.php
-tools/build.sh 2026.12.14
+tools/build.sh 2026.12.15
 ```
 
 `tools/build.sh` writes `dist/ha-s3-sleep.plg`, the `.txz`, and refreshes the repository-root `ha-s3-sleep.plg` used by raw GitHub installs. Verify that `sha256sum dist/*.txz` matches the `<SHA256>` element in the `.plg` before publishing.

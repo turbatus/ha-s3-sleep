@@ -16,7 +16,6 @@ HTTP_ROUTER="$PLUGIN_DIR/http.php"
 SELF="$PLUGIN_DIR/scripts/ha-s3-sleep"
 
 # Sensible defaults before sourcing a possibly absent or partial config file.
-SERVICE=yes
 MQTT_ENABLED=yes
 HTTP_ENABLED=no
 HTTP_BIND=127.0.0.1

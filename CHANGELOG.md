@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.15
+
+- Fixed CI: removed an unused shell variable flagged by ShellCheck and moved `actions/checkout` to v5 for Node.js 24 runners.
+- No runtime behaviour changes from 2026.12.14.
+
 ## 2026.12.14
 
 - Initial release.

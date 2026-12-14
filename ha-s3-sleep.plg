@@ -2,10 +2,10 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "ha-s3-sleep">
 <!ENTITY author      "turbatus">
-<!ENTITY version     "2026.12.14">
-<!ENTITY sha256      "686dfc0c0a3c8347317d930905ac5e2583eb27586591d89adadb4833bcefd8eb">
-<!ENTITY txz         "ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
-<!ENTITY txzURL      "https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.14/ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
+<!ENTITY version     "2026.12.15">
+<!ENTITY sha256      "b47da20562f439875557e0cf1930b8eea688ba09072601023d5abb36aa0a08a7">
+<!ENTITY txz         "ha-s3-sleep-package-2026.12.15-x86_64-1.txz">
+<!ENTITY txzURL      "https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.15/ha-s3-sleep-package-2026.12.15-x86_64-1.txz">
 <!ENTITY github      "turbatus/ha-s3-sleep">
 <!ENTITY launch      "Settings/HAS3sleep">
 <!ENTITY pluginURL   "https://raw.githubusercontent.com/&github;/main/ha-s3-sleep.plg">

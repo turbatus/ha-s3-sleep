@@ -6,7 +6,7 @@ namespace HaS3Sleep;
 
 final class Version
 {
-    public const VERSION = '2026.12.14';
+    public const VERSION = '2026.12.15';
     public const NAME = 'HA S3 sleep';
     public const SLUG = 'ha-s3-sleep';
     public const REPO = 'turbatus/ha-s3-sleep';
