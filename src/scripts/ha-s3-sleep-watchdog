@@ -1,0 +1,25 @@
+#!/bin/bash
+# Optional cron watchdog (every 5 minutes). It restarts a dead daemon only
+# while the listener is enabled in the saved settings.
+set -euo pipefail
+
+PLUGIN_DIR="${HA_S3_SLEEP_PLUGIN_DIR:-/usr/local/emhttp/plugins/ha-s3-sleep}"
+CONFIG_FILE="${HA_S3_SLEEP_CONFIG_FILE:-/boot/config/plugins/ha-s3-sleep/ha-s3-sleep.cfg}"
+LOG_FILE="${HA_S3_SLEEP_LOG_FILE:-/var/log/ha-s3-sleep.log}"
+
+SERVICE=yes
+
+# shellcheck source=/dev/null
+if [[ -f "$CONFIG_FILE" ]]; then
+    source "$CONFIG_FILE"
+fi
+
+case "${SERVICE,,}" in
+    1 | yes | y | true | on | enable | enabled) ;;
+    *) exit 0 ;;
+esac
+
+if ! "$PLUGIN_DIR/scripts/ha-s3-sleep" status > /dev/null 2>&1; then
+    printf '%s ha-s3-sleep: watchdog restarting the daemon\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$LOG_FILE" 2>/dev/null || true
+    "$PLUGIN_DIR/scripts/ha-s3-sleep" start >> "$LOG_FILE" 2>&1 || true
+fi

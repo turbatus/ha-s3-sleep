@@ -27,6 +27,14 @@ class Prechecks
     }
 
     /**
+     * The current Unraid array state, for the published status.
+     */
+    public function arrayState(): string
+    {
+        return $this->unraid->arrayState();
+    }
+
+    /**
      * @return array{ok: bool, reason: string, checks: list<array<string, string>>}
      */
     public function run(bool $force = false): array

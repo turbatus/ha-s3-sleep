@@ -27,6 +27,8 @@ class Plugin
     public Power $power;
     public Sequence $sequence;
     public Request $request;
+    public Discovery $discovery;
+    public Mqtt $mqtt;
 
     public function __construct(?Config $config = null, ?Logger $logger = null, ?Runner $runner = null)
     {
@@ -61,6 +63,15 @@ class Plugin
             $this->runner,
             $this->state
         );
+        $this->discovery = new Discovery($this->config, $this->logger);
+        $this->mqtt = new Mqtt(
+            $this->config,
+            $this->state,
+            $this->logger,
+            $this->request,
+            $this->discovery,
+            $this->interfaces
+        );
     }
 
     /**
@@ -74,6 +85,7 @@ class Plugin
             'command' => $prefix . '/sleep/set',
             'state' => $prefix . '/state',
             'availability' => $prefix . '/availability',
+            'macs' => $prefix . '/macs',
             'discovery' => $this->config->discoveryPrefix(),
         ];
     }

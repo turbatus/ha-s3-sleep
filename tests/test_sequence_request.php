@@ -34,6 +34,11 @@ class SequenceFakePrechecks extends Prechecks
 
         return $this->response;
     }
+
+    public function arrayState(): string
+    {
+        return 'STARTED';
+    }
 }
 
 class SequenceFakeStorage extends Storage
@@ -241,6 +246,7 @@ test('sequence: happy path runs every stage in order and releases the lock', fun
     assertSame('aa:bb:cc:dd:ee:01', $read['interfaces'][0]['mac']);
     assertSame('req-1', $read['request_id']);
     assertSame('mqtt', $read['last_source']);
+    assertSame('STARTED', $read['array_state']);
     assertFalse(is_file(Paths::lockFile()));
 });
 

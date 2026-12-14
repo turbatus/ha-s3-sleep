@@ -1,0 +1,296 @@
+#!/bin/bash
+# HA S3 sleep daemon: one supervisor, two independently enabled transports.
+# All runtime files live in RAM; configuration is read from flash.
+set -euo pipefail
+
+PLUGIN_DIR="${HA_S3_SLEEP_PLUGIN_DIR:-/usr/local/emhttp/plugins/ha-s3-sleep}"
+PHP_BIN="${HA_S3_SLEEP_PHP:-php}"
+VAR_DIR="${HA_S3_SLEEP_VAR_DIR:-/var/local/ha-s3-sleep}"
+RUN_DIR="${HA_S3_SLEEP_RUN_DIR:-/var/run/ha-s3-sleep}"
+LOG_FILE="${HA_S3_SLEEP_LOG_FILE:-/var/log/ha-s3-sleep.log}"
+CONFIG_FILE="${HA_S3_SLEEP_CONFIG_FILE:-/boot/config/plugins/ha-s3-sleep/ha-s3-sleep.cfg}"
+
+CLI="$PLUGIN_DIR/cli.php"
+MQTT_SCRIPT="$PLUGIN_DIR/mqtt.php"
+HTTP_ROUTER="$PLUGIN_DIR/http.php"
+SELF="$PLUGIN_DIR/scripts/ha-s3-sleep"
+
+# Sensible defaults before sourcing a possibly absent or partial config file.
+SERVICE=yes
+MQTT_ENABLED=yes
+HTTP_ENABLED=no
+HTTP_BIND=127.0.0.1
+HTTP_ALLOWLIST=
+WOL_ENABLED=yes
+WOL_ON_BOOT=no
+
+# shellcheck source=/dev/null
+if [[ -f "$CONFIG_FILE" ]]; then
+    source "$CONFIG_FILE"
+fi
+
+log() {
+    local line
+    line="$(date -u '+%Y-%m-%dT%H:%M:%SZ') ha-s3-sleep: $*"
+    printf '%s\n' "$line" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+ensure_dirs() {
+    mkdir -p "$VAR_DIR" "$RUN_DIR" "$(dirname "$LOG_FILE")" 2>/dev/null || true
+}
+
+is_true() {
+    case "${1,,}" in
+        1 | yes | y | true | on | enable | enabled) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+read_pid() {
+    local file="$1" pid=''
+    [[ -f "$file" ]] || return 1
+    read -r pid < "$file" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$pid"
+}
+
+is_running() {
+    local file="$1" pid
+    pid="$(read_pid "$file")" || return 1
+    kill -0 "$pid" 2>/dev/null
+}
+
+stop_child() {
+    local name="$1"
+    local file="$RUN_DIR/$name.pid"
+    local pid=''
+    local attempt=0
+
+    if pid="$(read_pid "$file")"; then
+        kill -TERM "$pid" 2>/dev/null || true
+
+        for ((attempt = 0; attempt < 10; attempt++)); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+        done
+
+        if kill -0 "$pid" 2>/dev/null; then
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
+    fi
+
+    rm -f "$file"
+}
+
+stop_children() {
+    stop_child mqtt
+    stop_child http
+}
+
+start_mqtt() {
+    if is_running "$RUN_DIR/mqtt.pid"; then
+        return 0
+    fi
+
+    "$PHP_BIN" "$MQTT_SCRIPT" >> "$LOG_FILE" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "$RUN_DIR/mqtt.pid"
+    log 'MQTT child started'
+}
+
+start_http() {
+    local address=''
+
+    if is_running "$RUN_DIR/http.pid"; then
+        return 0
+    fi
+
+    if ! address="$("$PHP_BIN" "$CLI" http-address 2>/dev/null)"; then
+        log 'Could not determine the HTTP bind address'
+        return 1
+    fi
+
+    if [[ -z "$address" ]]; then
+        log 'Empty HTTP bind address; refusing to start the HTTP child'
+        return 1
+    fi
+
+    "$PHP_BIN" -S "$address" -t "$PLUGIN_DIR" "$HTTP_ROUTER" >> "$LOG_FILE" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "$RUN_DIR/http.pid"
+    log "HTTP child started on $address"
+}
+
+daemon_start() {
+    local pid=''
+
+    ensure_dirs
+
+    if is_running "$RUN_DIR/supervisor.pid"; then
+        log "Daemon already running (pid $(read_pid "$RUN_DIR/supervisor.pid"))"
+        return 0
+    fi
+
+    rm -f "$RUN_DIR/stop.flag" "$RUN_DIR/supervisor.pid"
+    "$PHP_BIN" "$CLI" http-token --ensure >> "$LOG_FILE" 2>&1 || true
+
+    if command -v setsid > /dev/null 2>&1; then
+        setsid "$SELF" supervise >> "$LOG_FILE" 2>&1 < /dev/null &
+    else
+        "$SELF" supervise >> "$LOG_FILE" 2>&1 < /dev/null &
+    fi
+
+    pid="$!"
+    printf '%s\n' "$pid" > "$RUN_DIR/supervisor.pid"
+    log "Daemon started (supervisor pid $pid)"
+}
+
+daemon_stop() {
+    local pid=''
+    local attempt=0
+
+    touch "$RUN_DIR/stop.flag"
+
+    if ! pid="$(read_pid "$RUN_DIR/supervisor.pid")"; then
+        stop_children
+        rm -f "$RUN_DIR/stop.flag" "$RUN_DIR/supervisor.pid"
+        log 'Daemon was not running'
+        return 0
+    fi
+
+    kill -TERM "$pid" 2>/dev/null || true
+
+    for ((attempt = 0; attempt < 20; attempt++)); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+
+    if kill -0 "$pid" 2>/dev/null; then
+        log "Supervisor did not stop in time; sending SIGKILL to $pid"
+        kill -KILL "$pid" 2>/dev/null || true
+    fi
+
+    stop_children
+    rm -f "$RUN_DIR/stop.flag" "$RUN_DIR/supervisor.pid"
+    log 'Daemon stopped'
+}
+
+daemon_status() {
+    if is_running "$RUN_DIR/supervisor.pid"; then
+        printf 'ha-s3-sleep: running (pid %s)\n' "$(read_pid "$RUN_DIR/supervisor.pid")"
+        return 0
+    fi
+
+    printf 'ha-s3-sleep: stopped\n'
+    return 1
+}
+
+supervise() {
+    local mqtt_attempts=0
+    local http_attempts=0
+    local mqtt_retry_at=0
+    local http_retry_at=0
+    local now=0
+    local delay=0
+
+    ensure_dirs
+
+    # A single supervisor owns the daemon guard; a second one exits quietly.
+    exec 9> "$RUN_DIR/daemon.guard"
+    if command -v flock > /dev/null 2>&1; then
+        if ! flock -n 9; then
+            log 'Another supervisor already holds the daemon guard'
+            return 0
+        fi
+    fi
+
+    printf '%s\n' "$$" > "$RUN_DIR/supervisor.pid"
+    trap 'stop_children; rm -f "$RUN_DIR/supervisor.pid"; log "Supervisor exiting"; exit 0' TERM INT HUP
+
+    log 'Supervisor started'
+
+    # A crash during the last sleep can leave workloads stopped; restore them
+    # before any listener starts accepting new commands.
+    "$PHP_BIN" "$CLI" recover >> "$LOG_FILE" 2>&1 || true
+
+    if is_true "${WOL_ENABLED:-no}" && is_true "${WOL_ON_BOOT:-no}"; then
+        "$PHP_BIN" "$CLI" test-wol --apply >> "$LOG_FILE" 2>&1 || true
+    fi
+
+    if is_true "${HTTP_ENABLED:-no}"; then
+        case "${HTTP_BIND,,}" in
+            0.0.0.0 | :: | '')
+                if [[ -z "${HTTP_ALLOWLIST//[ ,]/}" ]]; then
+                    log 'WARNING: HTTP is bound to all interfaces with no allowlist; set HTTP_ALLOWLIST or bind to 127.0.0.1'
+                fi
+                ;;
+        esac
+    fi
+
+    while [[ ! -f "$RUN_DIR/stop.flag" ]]; do
+        now="$(date +%s)"
+
+        if is_true "${MQTT_ENABLED:-no}"; then
+            if ! is_running "$RUN_DIR/mqtt.pid" && ((now >= mqtt_retry_at)); then
+                start_mqtt || true
+            fi
+        elif is_running "$RUN_DIR/mqtt.pid"; then
+            stop_child mqtt
+        fi
+
+        if is_true "${HTTP_ENABLED:-no}"; then
+            if ! is_running "$RUN_DIR/http.pid" && ((now >= http_retry_at)); then
+                start_http || true
+            fi
+        elif is_running "$RUN_DIR/http.pid"; then
+            stop_child http
+        fi
+
+        sleep 5 || true
+
+        now="$(date +%s)"
+
+        if is_true "${MQTT_ENABLED:-no}" && ! is_running "$RUN_DIR/mqtt.pid"; then
+            mqtt_attempts=$((mqtt_attempts + 1))
+            delay=5
+            if ((mqtt_attempts > 5)); then
+                delay=60
+            fi
+            mqtt_retry_at=$((now + delay))
+            rm -f "$RUN_DIR/mqtt.pid"
+            log "MQTT child exited; retrying in ${delay}s (attempt $mqtt_attempts)"
+        elif is_running "$RUN_DIR/mqtt.pid"; then
+            mqtt_attempts=0
+        fi
+
+        if is_true "${HTTP_ENABLED:-no}" && ! is_running "$RUN_DIR/http.pid"; then
+            http_attempts=$((http_attempts + 1))
+            delay=5
+            if ((http_attempts > 5)); then
+                delay=60
+            fi
+            http_retry_at=$((now + delay))
+            rm -f "$RUN_DIR/http.pid"
+            log "HTTP child exited; retrying in ${delay}s (attempt $http_attempts)"
+        elif is_running "$RUN_DIR/http.pid"; then
+            http_attempts=0
+        fi
+    done
+
+    stop_children
+    rm -f "$RUN_DIR/supervisor.pid"
+    log 'Supervisor stopped'
+}
+
+case "${1:-}" in
+    start) daemon_start ;;
+    stop) daemon_stop ;;
+    restart)
+        daemon_stop
+        daemon_start
+        ;;
+    status) daemon_status ;;
+    supervise) supervise ;;
+    *)
+        printf 'Usage: %s {start|stop|restart|status|supervise}\n' "$0" >&2
+        exit 2
+        ;;
+esac

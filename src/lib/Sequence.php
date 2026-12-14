@@ -88,7 +88,10 @@ class Sequence
                 }
             }
 
-            $this->state->patch(['stage' => 'prechecks']);
+            $this->state->patch([
+                'stage' => 'prechecks',
+                'array_state' => $this->prechecks->arrayState(),
+            ]);
             $prechecks = $this->prechecks->run($force);
             $this->state->patch(['precheck_results' => $prechecks['checks']]);
 

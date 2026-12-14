@@ -152,6 +152,28 @@ final class Config
     }
 
     /**
+     * Return the HTTP token, generating and persisting one on first use.
+     *
+     * The secrets file keeps every other secret intact; only HTTP_TOKEN is
+     * added when it is missing or empty.
+     */
+    public static function ensureHttpToken(): string
+    {
+        $secrets = self::loadSecrets();
+        $token = trim((string) ($secrets['HTTP_TOKEN'] ?? ''));
+
+        if ($token !== '') {
+            return $token;
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $secrets['HTTP_TOKEN'] = $token;
+        self::saveSecrets($secrets);
+
+        return $token;
+    }
+
+    /**
      * @param array<string, string> $secrets
      */
     public static function saveSecrets(array $secrets): void

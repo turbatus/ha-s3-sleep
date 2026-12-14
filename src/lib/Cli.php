@@ -68,6 +68,10 @@ HA S3 sleep CLI
   cli.php test-cycle [--apply]        stop and restore without suspending
   cli.php recover                     restore workloads left by a crash
   cli.php cancel                      clear a stuck lock
+  cli.php refresh                     refresh the published array state
+  cli.php http-address                print the address for php -S
+  cli.php http-token [--ensure]       create the HTTP token if it is missing
+  cli.php mqtt-remove                 remove discovery and the retained availability
   cli.php config                      validate the saved configuration
   cli.php topics                      show MQTT topics
   cli.php sequence --request=ID --source=SOURCE [--force] [--dry-run] [--skip-suspend]
@@ -117,6 +121,10 @@ TXT;
             'test-cycle' => $this->testCycle(),
             'recover' => $this->recover(),
             'cancel' => $this->cancel(),
+            'refresh' => $this->refresh(),
+            'http-address' => $this->httpAddress(),
+            'http-token' => $this->httpToken(),
+            'mqtt-remove' => $this->mqttRemove(),
             'config', 'config-check' => $this->config(),
             'topics' => $this->write($this->plugin->topics()),
             'sequence' => $this->sequence(),
@@ -218,9 +226,73 @@ TXT;
 
     private function cancel(): int
     {
-        $this->plugin->request->cancel();
+        $cancelled = $this->plugin->request->cancel();
 
-        return $this->write(['ok' => true, 'stage' => 'idle']);
+        return $this->write([
+            'ok' => $cancelled,
+            'stage' => $cancelled ? 'idle' : 'busy',
+            'reason' => $cancelled ? '' : 'a sleep sequence is still running',
+        ], $cancelled ? 0 : 2);
+    }
+
+    private function refresh(): int
+    {
+        $arrayState = $this->plugin->unraid->arrayState();
+        $this->plugin->state->patch(['array_state' => $arrayState]);
+
+        return $this->write(['ok' => true, 'array_state' => $arrayState]);
+    }
+
+    private function httpAddress(): int
+    {
+        echo Http::serverAddress($this->plugin->config) . "\n";
+
+        return 0;
+    }
+
+    private function httpToken(): int
+    {
+        $token = Config::ensureHttpToken();
+
+        return $this->write([
+            'ok' => true,
+            'configured' => $token !== '',
+            'bytes' => strlen($token),
+        ]);
+    }
+
+    private function mqttRemove(): int
+    {
+        $host = trim($this->plugin->config->get('MQTT_HOST'));
+
+        if ($host === '') {
+            return $this->write(['ok' => true, 'skipped' => true, 'reason' => 'no broker host configured']);
+        }
+
+        $client = new PhpMqttAdapter($this->plugin->config, $this->plugin->logger);
+
+        try {
+            $client->connect();
+        } catch (\Throwable $throwable) {
+            $this->plugin->logger->warn('Could not connect to remove MQTT discovery', [
+                'error' => $throwable->getMessage(),
+            ]);
+
+            return $this->write(['ok' => false, 'error' => 'could not connect to the broker'], 2);
+        }
+
+        try {
+            $removal = $this->plugin->discovery->remove($client);
+            $client->publish($this->plugin->config->mqttPrefix() . '/availability', 'offline', 1, true);
+        } finally {
+            try {
+                $client->disconnect();
+            } catch (\Throwable) {
+                // Best effort while uninstalling.
+            }
+        }
+
+        return $this->write($removal, $removal['ok'] ? 0 : 2);
     }
 
     private function config(): int

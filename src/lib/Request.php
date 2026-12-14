@@ -107,13 +107,25 @@ class Request
         return $this->result(true, $requestId, $pid, '', 'Sleep request accepted.');
     }
 
-    public function cancel(): void
+    /**
+     * Release a stale lock. A live sequence is never interrupted from here; it
+     * owns the suspend path and must finish or crash on its own.
+     */
+    public function cancel(): bool
     {
+        $owner = $this->lock->ownerPid();
+
+        if ($owner > 0 && $owner !== (int) getmypid() && Process::alive($owner)) {
+            return false;
+        }
+
         $this->lock->release(true);
         $this->state->patch([
             'stage' => 'idle',
             'pending' => false,
         ]);
+
+        return true;
     }
 
     /**
