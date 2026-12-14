@@ -12,7 +12,7 @@ namespace HaS3Sleep;
  * virtual-machine, tunnel and wireless interfaces. Bridge and bond slaves are
  * included because that is where the NIC really lives.
  */
-final class Interfaces
+class Interfaces
 {
     private const SKIP_PREFIXES = ['lo', 'docker', 'veth', 'virbr', 'vhost', 'tun', 'tap', 'wg'];
 

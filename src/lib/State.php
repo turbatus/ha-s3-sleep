@@ -41,6 +41,7 @@ final class State
             'array_state' => 'unknown',
             'stage' => 'idle',
             'pending' => false,
+            'precheck_results' => [],
             'wol_ready' => false,
             'interfaces' => [],
             'last_wake' => '',

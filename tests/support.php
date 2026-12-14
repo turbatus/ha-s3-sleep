@@ -8,7 +8,7 @@ use HaS3Sleep\Runner;
 /**
  * Test doubles and fixture builders shared by the suite.
  */
-final class FakeRunner extends Runner
+class FakeRunner extends Runner
 {
     /** @var list<list<string>> */
     public array $calls = [];
