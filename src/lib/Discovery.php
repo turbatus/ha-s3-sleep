@@ -40,16 +40,17 @@ class Discovery
     public function topics(): array
     {
         $node = $this->nodeId();
+        $prefix = rtrim($this->config->discoveryPrefix(), '/');
 
         return [
-            'button/' . $node . '/sleep/config',
-            'binary_sensor/' . $node . '/listener/config',
-            'binary_sensor/' . $node . '/wol/config',
-            'sensor/' . $node . '/stage/config',
-            'sensor/' . $node . '/last_wake/config',
-            'sensor/' . $node . '/sleep_duration/config',
-            'sensor/' . $node . '/array_state/config',
-            'sensor/' . $node . '/last_refusal/config',
+            $prefix . '/button/' . $node . '/sleep/config',
+            $prefix . '/binary_sensor/' . $node . '/listener/config',
+            $prefix . '/binary_sensor/' . $node . '/wol/config',
+            $prefix . '/sensor/' . $node . '/stage/config',
+            $prefix . '/sensor/' . $node . '/last_wake/config',
+            $prefix . '/sensor/' . $node . '/sleep_duration/config',
+            $prefix . '/sensor/' . $node . '/array_state/config',
+            $prefix . '/sensor/' . $node . '/last_refusal/config',
         ];
     }
 
@@ -232,7 +233,9 @@ class Discovery
         $topics = [];
 
         foreach ($stored as $topic) {
-            if (is_string($topic) && preg_match('#^[a-z_]+/[A-Za-z0-9_\-]+/[A-Za-z0-9_\-]+/config$#', $topic) === 1) {
+            // Accept both the prefixed form and legacy unprefixed topics so an
+            // upgrade can still remove entities published by an older build.
+            if (is_string($topic) && preg_match('#^(?:[A-Za-z0-9_/]+/)?(?:button|binary_sensor|sensor)/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/config$#', $topic) === 1) {
                 $topics[] = $topic;
             }
         }
@@ -247,7 +250,7 @@ class Discovery
     private function message(string $component, string $node, string $object, array $payload): array
     {
         return [
-            'topic' => $component . '/' . $node . '/' . $object . '/config',
+            'topic' => rtrim($this->config->discoveryPrefix(), '/') . '/' . $component . '/' . $node . '/' . $object . '/config',
             'payload' => (string) json_encode(
                 array_filter($payload, static fn (mixed $value): bool => $value !== '' && $value !== []),
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE

@@ -102,7 +102,13 @@ class Request
             return $this->result(false, $requestId, 0, 'spawn-failed', 'Could not start the sleep sequence.');
         }
 
-        $this->lock->takeOwnership($pid, $requestId);
+        // The detached child may already have claimed the lock. Only overwrite
+        // the PID when we are still the owner recorded by acquire().
+        $current = $this->lock->read();
+
+        if (is_array($current) && (int) ($current['pid'] ?? 0) === (int) getmypid()) {
+            $this->lock->takeOwnership($pid, $requestId);
+        }
 
         return $this->result(true, $requestId, $pid, '', 'Sleep request accepted.');
     }

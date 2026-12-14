@@ -78,9 +78,10 @@ class Mqtt
         $failures = 0;
 
         while (!$this->stopRequested()) {
-            $client = ($this->clientFactory)();
+            $client = null;
 
             try {
+                $client = ($this->clientFactory)();
                 $client->connect();
                 $failures = 0;
 
@@ -123,18 +124,20 @@ class Mqtt
                 $this->activeClient = null;
                 $this->markConnected(false);
 
-                try {
-                    if ($client->isConnected() && $this->stopRequested()) {
-                        $client->publish($this->availabilityTopic, 'offline', 1, true);
+                if ($client !== null) {
+                    try {
+                        if ($client->isConnected() && $this->stopRequested()) {
+                            $client->publish($this->availabilityTopic, 'offline', 1, true);
+                        }
+                    } catch (Throwable) {
+                        // The last will covers a broker that is already gone.
                     }
-                } catch (Throwable) {
-                    // The last will covers a broker that is already gone.
-                }
 
-                try {
-                    $client->disconnect();
-                } catch (Throwable) {
-                    // Nothing useful to do while tearing down a dead socket.
+                    try {
+                        $client->disconnect();
+                    } catch (Throwable) {
+                        // Nothing useful to do while tearing down a dead socket.
+                    }
                 }
             }
 
@@ -283,12 +286,9 @@ class Mqtt
     {
         $this->state->update(static function (array $state) use ($connected): array {
             $state['mqtt_connected'] = $connected;
-
-            if ($connected) {
-                $state['listener'] = 'online';
-            } elseif (!truthy($state['http_listening'] ?? false)) {
-                $state['listener'] = 'offline';
-            }
+            $state['listener'] = ($connected || truthy($state['http_listening'] ?? false))
+                ? 'online'
+                : 'offline';
 
             return $state;
         });

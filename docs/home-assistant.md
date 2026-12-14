@@ -103,7 +103,7 @@ The plugin also runs its own parity, mover and disk-write checks immediately bef
 
 ## Optional HTTP control
 
-Enable the HTTP API, bind it appropriately and copy the token from the settings page into `secrets.yaml`:
+Enable the HTTP API, bind it appropriately, then use **Reveal token** on the settings page and copy the token into `secrets.yaml`:
 
 ```yaml
 rest_command:

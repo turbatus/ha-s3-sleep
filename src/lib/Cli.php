@@ -71,6 +71,8 @@ HA S3 sleep CLI
   cli.php refresh                     refresh the published array state
   cli.php http-address                print the address for php -S
   cli.php http-token [--ensure]       create the HTTP token if it is missing
+  cli.php http-state --on|--off       record whether the HTTP listener is up
+  cli.php show-token                  reveal the HTTP token once
   cli.php mqtt-remove                 remove discovery and the retained availability
   cli.php config                      validate the saved configuration
   cli.php topics                      show MQTT topics
@@ -92,7 +94,7 @@ TXT;
                     continue;
                 }
 
-                if (in_array($name, ['force', 'dry-run', 'skip-suspend', 'apply'], true)) {
+                if (in_array($name, ['force', 'dry-run', 'skip-suspend', 'apply', 'on', 'off'], true)) {
                     $this->flags[$name] = true;
                     $this->pending = null;
                     continue;
@@ -124,6 +126,8 @@ TXT;
             'refresh' => $this->refresh(),
             'http-address' => $this->httpAddress(),
             'http-token' => $this->httpToken(),
+            'http-state' => $this->httpState(),
+            'show-token' => $this->showToken(),
             'mqtt-remove' => $this->mqttRemove(),
             'config', 'config-check' => $this->config(),
             'topics' => $this->write($this->plugin->topics()),
@@ -258,6 +262,28 @@ TXT;
             'ok' => true,
             'configured' => $token !== '',
             'bytes' => strlen($token),
+        ]);
+    }
+
+    private function httpState(): int
+    {
+        $listening = $this->flag('on') && !$this->flag('off');
+        $current = $this->plugin->state->read();
+        $online = $listening || truthy($current['mqtt_connected'] ?? false);
+
+        $this->plugin->state->patch([
+            'http_listening' => $listening,
+            'listener' => $online ? 'online' : 'offline',
+        ]);
+
+        return $this->write(['ok' => true, 'http_listening' => $listening, 'listener' => $online ? 'online' : 'offline']);
+    }
+
+    private function showToken(): int
+    {
+        return $this->write([
+            'ok' => true,
+            'token' => Config::ensureHttpToken(),
         ]);
     }
 

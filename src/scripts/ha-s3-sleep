@@ -79,6 +79,10 @@ stop_child() {
         fi
     fi
 
+    if [[ "$name" == "http" ]]; then
+        "$PHP_BIN" "$CLI" http-state --off >> "$LOG_FILE" 2>&1 || true
+    fi
+
     rm -f "$file"
 }
 
@@ -116,6 +120,7 @@ start_http() {
 
     "$PHP_BIN" -S "$address" -t "$PLUGIN_DIR" "$HTTP_ROUTER" >> "$LOG_FILE" 2>&1 < /dev/null &
     printf '%s\n' "$!" > "$RUN_DIR/http.pid"
+    "$PHP_BIN" "$CLI" http-state --on >> "$LOG_FILE" 2>&1 || true
     log "HTTP child started on $address"
 }
 
@@ -151,7 +156,7 @@ daemon_stop() {
 
     if ! pid="$(read_pid "$RUN_DIR/supervisor.pid")"; then
         stop_children
-        rm -f "$RUN_DIR/stop.flag" "$RUN_DIR/supervisor.pid"
+        rm -f "$RUN_DIR/supervisor.pid"
         log 'Daemon was not running'
         return 0
     fi
@@ -169,7 +174,9 @@ daemon_stop() {
     fi
 
     stop_children
-    rm -f "$RUN_DIR/stop.flag" "$RUN_DIR/supervisor.pid"
+    rm -f "$RUN_DIR/supervisor.pid"
+    # Keep stop.flag: a sequence already sleeping may only check it after this
+    # function returns. daemon_start() clears it before the next start.
     log 'Daemon stopped'
 }
 
@@ -269,6 +276,7 @@ supervise() {
             fi
             http_retry_at=$((now + delay))
             rm -f "$RUN_DIR/http.pid"
+            "$PHP_BIN" "$CLI" http-state --off >> "$LOG_FILE" 2>&1 || true
             log "HTTP child exited; retrying in ${delay}s (attempt $http_attempts)"
         elif is_running "$RUN_DIR/http.pid"; then
             http_attempts=0

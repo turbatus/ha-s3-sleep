@@ -91,7 +91,17 @@ class Storage
                 $this->logger->info('[dry-run] would wait for disks to settle', ['seconds' => $wait]);
             } else {
                 $this->logger->info('Waiting for disks to settle before sleep', ['seconds' => $wait]);
-                ($this->sleep)($wait);
+
+                for ($elapsed = 0; $elapsed < $wait; $elapsed++) {
+                    if (is_file(Paths::stopFlag())) {
+                        $result['ok'] = false;
+                        $result['errors'][] = 'sleep was cancelled while waiting for disks';
+
+                        return $result;
+                    }
+
+                    ($this->sleep)(1);
+                }
             }
         }
 

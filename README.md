@@ -20,7 +20,7 @@ The runtime is the stock PHP 8.4 CLI. The MQTT client is vendored; no Python, Co
 5. Click **Test MQTT**, then **Apply**. The daemon restarts automatically.
 6. In Home Assistant, accept the discovered device **HA S3 sleep**. The Sleep button publishes `PRESS` to `<prefix>/sleep/set`.
 
-Optional HTTP control is off by default. When enabled, a bearer token is generated on first save and shown in the settings page. Only `POST /sleep` and `GET /status` exist.
+Optional HTTP control is off by default. When enabled, a bearer token is generated on first save and hidden in the settings page; use **Reveal token** or **Rotate HTTP token** to see it. Only `POST /sleep` and `GET /status` exist.
 
 ## What happens on a sleep request
 

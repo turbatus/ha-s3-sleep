@@ -39,9 +39,15 @@ class Sequence
      */
     public function run(string $requestId, string $source, bool $force = false, bool $dryRun = false, bool $skipSuspend = false): array
     {
-        $owner = $this->lock->ownerPid();
+        $lockState = $this->lock->read();
+        $sameRequest = is_array($lockState)
+            && (string) ($lockState['request_id'] ?? '') === $requestId;
 
-        if ($owner > 0 && $owner !== (int) getmypid() && $this->lock->isHeld()) {
+        // The submitting process hands the lock over after spawning this child.
+        // A lock with our request id is ours to claim, not a busy signal.
+        if ($sameRequest) {
+            $this->lock->takeOwnership((int) getmypid(), $requestId);
+        } elseif ($this->lock->isHeld()) {
             return [
                 'ok' => false,
                 'reason' => 'another sleep sequence is already running',

@@ -18,6 +18,11 @@ ini_set('display_errors', '0');
 
 try {
     $plugin = new HaS3Sleep\Plugin();
+
+    $plugin->state->patch([
+        'http_listening' => true,
+        'listener' => 'online',
+    ]);
     [$method, $uri, $remote, $headers, $body] = Http::fromGlobals();
 
     $response = (new Http($plugin->config, $plugin->state, $plugin->logger, $plugin->request, $plugin->unraid))

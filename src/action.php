@@ -139,6 +139,13 @@ try {
             ]);
             // no break
 
+        case 'show-token':
+            Web::respond(200, [
+                'ok' => true,
+                'token' => Config::ensureHttpToken(),
+            ]);
+            // no break
+
         case 'rotate-token':
             $token = Config::rotateHttpToken();
 
@@ -158,5 +165,5 @@ try {
         'error' => $throwable->getMessage(),
     ]);
 
-    Web::respond(500, ['ok' => false, 'error' => 'The action failed: ' . $throwable->getMessage()]);
+    Web::respond(500, ['ok' => false, 'error' => 'The action failed. Check the plugin log for details.']);
 }

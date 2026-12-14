@@ -201,7 +201,7 @@ test('discovery: publishes a complete retained entity set', function (): void {
     assertSame(8, $result['published']);
     assertSame(8, count($discovery->topics()));
 
-    $button = $client->publishedTo('button/ha-s3-sleep_unraid-test/sleep/config')[0];
+    $button = $client->publishedTo('homeassistant/button/ha-s3-sleep_unraid-test/sleep/config')[0];
     assertTrue($button['retain']);
     assertSame(1, $button['qos']);
     $payload = json_decode($button['payload'], true);
@@ -211,11 +211,25 @@ test('discovery: publishes a complete retained entity set', function (): void {
     assertSame('ha-s3-sleep_unraid-test', $payload['device']['identifiers'][0]);
     assertSame([['mac', 'aa:bb:cc:dd:ee:01']], $payload['device']['connections']);
 
-    $stage = json_decode($client->payload('sensor/ha-s3-sleep_unraid-test/stage/config'), true);
+    $stage = json_decode($client->payload('homeassistant/sensor/ha-s3-sleep_unraid-test/stage/config'), true);
     assertSame('unraid/unraid-test/state', $stage['state_topic']);
     assertContains('value_json.stage', $stage['value_template']);
 
+    assertSame('homeassistant/sensor/ha-s3-sleep_unraid-test/stage/config', $discovery->topics()[3]);
     assertSame($discovery->topics(), $discovery->remembered());
+});
+
+test('discovery: honours a custom discovery prefix', function (): void {
+    resetRuntimeFiles();
+    $discovery = new Discovery(
+        new Config(['MQTT_HOST' => 'broker.local', 'MQTT_DISCOVERY_PREFIX' => 'ha/custom']),
+        quietLogger()
+    );
+
+    $messages = $discovery->messages();
+
+    assertSame('ha/custom/button/ha-s3-sleep_unraid-test/sleep/config', $messages[0]['topic']);
+    assertSame('ha/custom/button/ha-s3-sleep_unraid-test/sleep/config', $discovery->topics()[0]);
 });
 
 test('discovery: removal clears every remembered topic and the registry', function (): void {
@@ -233,7 +247,7 @@ test('discovery: removal clears every remembered topic and the registry', functi
 
     assertTrue($result['ok']);
     assertSame(9, $result['removed']);
-    assertSame('', $client->payload('button/ha-s3-sleep_unraid-test/sleep/config'));
+    assertSame('', $client->payload('homeassistant/button/ha-s3-sleep_unraid-test/sleep/config'));
     assertSame('', $client->payload('button/old-node/sleep/config'));
     assertFalse(is_file(Paths::discoveryTopics()));
     assertSame([], $discovery->remembered());
@@ -369,6 +383,46 @@ test('mqtt: reconnects with a capped backoff after a failed connect', function (
     assertSame(1, $first->connectAttempts);
     assertSame(1, $second->connectAttempts);
     assertSame([2], $sleeps);
+});
+
+test('mqtt: a failing client factory is retried rather than thrown', function (): void {
+    resetRuntimeFiles();
+    $config = new Config(['MQTT_HOST' => 'broker.local']);
+    $good = new FakeMqttClient();
+    $good->onTick = static function (FakeMqttClient $client): void {
+        Fs::atomicWrite(Paths::stopFlag(), '1');
+        foreach ($client->loopCallbacks as $callback) {
+            $callback(1.0);
+        }
+    };
+
+    $attempt = 0;
+    $sleeps = [];
+    $mqtt = new Mqtt(
+        $config,
+        new State(),
+        quietLogger(),
+        new MqttFakeRequest(),
+        new Discovery($config, quietLogger()),
+        new MqttFakeInterfaces(),
+        static function () use (&$attempt, $good): MqttClientInterface {
+            $attempt++;
+
+            if ($attempt === 1) {
+                throw new \RuntimeException('factory failed');
+            }
+
+            return $good;
+        },
+        static function (int $seconds) use (&$sleeps): void {
+            $sleeps[] = $seconds;
+        }
+    );
+
+    assertTrue($mqtt->run());
+    assertSame(2, $attempt);
+    assertSame([2], $sleeps);
+    assertSame(1, $good->connectAttempts);
 });
 
 test('mqtt: disabled transport returns without touching the broker', function (): void {

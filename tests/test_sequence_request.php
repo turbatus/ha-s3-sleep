@@ -250,6 +250,29 @@ test('sequence: happy path runs every stage in order and releases the lock', fun
     assertFalse(is_file(Paths::lockFile()));
 });
 
+test('sequence: a handed-off lock is claimed by the child instead of rejected', function (): void {
+    [$sequence, , , , , , $state, $lock] = sequenceFixture();
+    $lock->acquire('req-handoff', 'mqtt');
+
+    $result = $sequence->run('req-handoff', 'mqtt');
+
+    assertTrue($result['ok']);
+    assertSame('idle', $state->read()['stage']);
+    assertFalse(is_file(Paths::lockFile()));
+});
+
+test('sequence: a different live request is still reported as busy', function (): void {
+    [$sequence, , , , $workloads, $power, , $lock] = sequenceFixture();
+    $lock->acquire('another-request', 'http');
+
+    $result = $sequence->run('my-request', 'mqtt');
+
+    assertFalse($result['ok']);
+    assertSame('busy', $result['stage']);
+    assertSame([], $workloads->calls);
+    assertSame([], $power->calls);
+});
+
 test('sequence: pre-check refusal never touches workloads', function (): void {
     [$sequence, $prechecks, , , $workloads, $power, $state, $lock] = sequenceFixture();
     $prechecks->response = ['ok' => false, 'reason' => 'Parity check is running', 'checks' => []];

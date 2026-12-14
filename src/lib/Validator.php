@@ -25,7 +25,12 @@ final class Validator
         $values = [];
 
         foreach (Schema::fields() as $key => $field) {
-            $raw = array_key_exists($key, $input) ? (string) $input[$key] : (string) $field['default'];
+            $posted = array_key_exists($key, $input) ? $input[$key] : $field['default'];
+        $raw = is_scalar($posted) ? (string) $posted : (string) $field['default'];
+
+        if (!is_scalar($posted) && $posted !== null) {
+            $errors[$key] = 'Invalid value.';
+        }
 
             [$normalized, $error] = self::validateField($key, $field, $raw);
 
@@ -47,7 +52,13 @@ final class Validator
             }
 
             $clear = truthy($input['CLEAR_' . $secretKey] ?? false);
-            $value = trim((string) $input[$secretKey]);
+            $secretPosted = $input[$secretKey] ?? '';
+            $value = is_scalar($secretPosted) ? trim((string) $secretPosted) : '';
+
+            if (!is_scalar($secretPosted) && $secretPosted !== null) {
+                $errors[$secretKey] = 'Invalid value.';
+                continue;
+            }
 
             if ($clear) {
                 unset($secrets[$secretKey]);
@@ -252,7 +263,7 @@ final class Validator
             $warnings['SERVICE'] = 'The service is enabled but neither MQTT nor HTTP is on; the daemon will idle.';
         }
 
-        if (truthy($values['MQTT_ENABLED']) && $values['MQTT_HOST'] === '') {
+        if (truthy($values['MQTT_ENABLED']) && $values['MQTT_HOST'] === '' && !isset($errors['MQTT_HOST'])) {
             $errors['MQTT_HOST'] = 'A broker host is required while MQTT is enabled.';
         }
 

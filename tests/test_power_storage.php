@@ -5,6 +5,7 @@ declare(strict_types=1);
 use HaS3Sleep\Config;
 use HaS3Sleep\Fs;
 use HaS3Sleep\Logger;
+use HaS3Sleep\Paths;
 use HaS3Sleep\Power;
 use HaS3Sleep\Result;
 use HaS3Sleep\Storage;
@@ -115,7 +116,7 @@ test('storage: wait mode sleeps and never forces a spindown', function (): void 
     $result = $storage->prepare(new Config(['SPINDOWN_WAIT_S' => '12']));
 
     assertTrue($result['ok']);
-    assertSame([12], $sleeps);
+    assertSame(array_fill(0, 12, 1), $sleeps);
     assertSame([], $runner->calls);
     assertSame(['sdb'], $result['devices']);
 });
@@ -168,4 +169,29 @@ test('storage: a disabled check is skipped', function (): void {
     assertTrue($result['ok']);
     assertTrue($result['skipped']);
     assertSame([], $result['devices']);
+});
+
+test('storage: the stop flag cancels a disk settle wait', function (): void {
+    resetRuntimeFiles();
+    $unraid = new StorageFakeUnraid();
+    $unraid->disks = [['name' => 'disk1', 'device' => 'sdb']];
+
+    $sleeps = [];
+    $storage = new Storage(
+        new FakeRunner(),
+        $unraid,
+        quietLogger(),
+        static function (int $seconds) use (&$sleeps): void {
+            $sleeps[] = $seconds;
+            Fs::atomicWrite(Paths::stopFlag(), '1');
+        }
+    );
+
+    $result = $storage->prepare(new Config(['SPINDOWN_WAIT_S' => '30']));
+
+    assertFalse($result['ok']);
+    assertSame([1], $sleeps);
+    assertContains('cancelled', $result['errors'][0]);
+
+    resetRuntimeFiles();
 });

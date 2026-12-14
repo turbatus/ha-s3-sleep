@@ -200,6 +200,10 @@ class Prechecks
 
             ($this->sleep)((int) min($interval, max(1, $remaining)));
 
+            if ($this->stopRequested()) {
+                return ['status' => 'refused', 'detail' => 'sleep was cancelled while waiting for ' . $name];
+            }
+
             if ($isClear()) {
                 $this->logger->info('Pre-check cleared', ['check' => $name]);
 
@@ -208,5 +212,10 @@ class Prechecks
         } while (microtime(true) < $deadline);
 
         return ['status' => 'timeout', 'detail' => $detail . ' (still busy after waiting)'];
+    }
+
+    private function stopRequested(): bool
+    {
+        return is_file(Paths::stopFlag());
     }
 }

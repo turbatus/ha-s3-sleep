@@ -83,6 +83,23 @@ test('cli: status reports daemon processes, transports and state', function (): 
     assertSame('idle', $json['state']['stage']);
 });
 
+test('cli: http-state records listener status for HTTP-only setups', function (): void {
+    resetRuntimeFiles();
+    $state = new \HaS3Sleep\State();
+
+    [$code] = runCli(['http-state', '--on']);
+    assertSame(0, $code);
+    assertSame(true, $state->read()['http_listening']);
+    assertSame('online', $state->read()['listener']);
+
+    [$code] = runCli(['http-state', '--off']);
+    assertSame(0, $code);
+    assertSame(false, $state->read()['http_listening']);
+    assertSame('offline', $state->read()['listener']);
+
+    resetRuntimeFiles();
+});
+
 test('cli: an unknown command fails with usage', function (): void {
     [$code, $json, $raw] = runCli(['frobnicate']);
 

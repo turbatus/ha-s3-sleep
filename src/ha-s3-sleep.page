@@ -240,7 +240,8 @@ table.ha3-nics th, table.ha3-nics td { text-align:left; padding:4px 8px; border-
     <?php if ($sectionKey === 'http'): ?>
         <dl>
             <dt><label for="f_HTTP_TOKEN">Bearer token</label></dt>
-            <dd><input type="text" id="f_HTTP_TOKEN" value="<?= $h($httpToken) ?>" readonly onclick="this.select()"></dd>
+            <dd><input type="text" id="f_HTTP_TOKEN" value="<?= $httpToken !== '' ? '••••••••' : '' ?>" readonly onclick="this.select()"></dd>
+            <dd><input type="button" value="Reveal token" onclick="ha3ShowToken()"> <span class="ha3-muted">Hidden by default; revealed on request.</span></dd>
             <dd><blockquote class="inline_help">Send it as <code>Authorization: Bearer &lt;token&gt;</code> or <code>X-Token: &lt;token&gt;</code>. Stored in a 0600 file; rotate with the button above.</blockquote></dd>
         </dl>
         <p class="ha3-muted">Endpoints: <code>POST /sleep</code> and <code>GET /status</code> on <?= $h($cfg->get('HTTP_BIND')) ?>:<?= $h($cfg->get('HTTP_PORT')) ?>.</p>
@@ -344,7 +345,7 @@ table.ha3-nics th, table.ha3-nics td { text-align:left; padding:4px 8px; border-
 
 <script>
 (function () {
-    var csrf = <?= json_encode($csrf) ?>;
+    var csrf = <?= json_encode($csrf, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var base = '/plugins/ha-s3-sleep/';
 
     function post(action, extra, done) {
@@ -369,6 +370,17 @@ table.ha3-nics th, table.ha3-nics td { text-align:left; padding:4px 8px; border-
     window.ha3Sleep = function () {
         if (!confirm('Send a sleep request to this server? It will suspend when the delay expires.')) { return; }
         post('test-sleep', {confirm: 1});
+    };
+
+    window.ha3ShowToken = function () {
+        post('show-token', {}, function (response) {
+            if (response.ok && response.token) {
+                $('#f_HTTP_TOKEN').val(response.token);
+                alert('Token revealed. Copy it now; refresh the page to mask it again.');
+            } else {
+                alert(response.error || 'Could not reveal the token.');
+            }
+        });
     };
 
     window.ha3RotateToken = function () {

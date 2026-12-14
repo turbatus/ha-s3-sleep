@@ -143,6 +143,16 @@ test('validator: warns about an open HTTP bind and exposes nothing blocking', fu
     assertTrue(isset($result['warnings']['HTTP_BIND']));
 });
 
+test('validator: array-valued inputs are rejected without casting warnings', function (): void {
+    $result = Validator::validate([
+        'MQTT_HOST' => ['broker.local'],
+        'MQTT_PASSWORD' => ['secret'],
+    ]);
+
+    assertSame('Invalid value.', $result['errors']['MQTT_HOST']);
+    assertSame('Invalid value.', $result['errors']['MQTT_PASSWORD']);
+});
+
 test('validator: HTTP token is generated when missing (warning only)', function (): void {
     $result = Validator::validate(validInput(['HTTP_ENABLED' => 'yes']), []);
     assertTrue(isset($result['warnings']['HTTP_ENABLED']));

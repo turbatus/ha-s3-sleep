@@ -8,11 +8,11 @@ page with debug logging.
 - **Author:** `turbatus`
 - **Plugin name:** `HA S3 sleep`
 - **Slug:** `ha-s3-sleep`
-- **Support URL:** `https://forums.unraid.net/topic/YOUR-SUPPORT-THREAD/`
+- **Support URL:** `https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/`
   (placeholder, replace before release)
 - **License:** MIT (vendored dependencies keep their own MIT notices)
 - **Version:** `2026.12.14` (initial)
-- **Status:** implemented; tests pass (149 passed, 670 assertions). Manual S3/WoL hardware checklist remains in `docs/manual-checklist.md`.
+- **Status:** implemented; tests pass (156 passed, 695 assertions). Manual S3/WoL hardware checklist remains in `docs/manual-checklist.md`.
 
 ---
 
