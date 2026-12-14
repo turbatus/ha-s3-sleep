@@ -166,6 +166,15 @@ final class Config
             return $token;
         }
 
+        return self::rotateHttpToken();
+    }
+
+    /**
+     * Replace the HTTP token and return the new value exactly once.
+     */
+    public static function rotateHttpToken(): string
+    {
+        $secrets = self::loadSecrets();
         $token = bin2hex(random_bytes(32));
         $secrets['HTTP_TOKEN'] = $token;
         self::saveSecrets($secrets);
@@ -262,7 +271,7 @@ final class Config
         return trim($raw);
     }
 
-    private static function quote(string $value): string
+    public static function quote(string $value): string
     {
         return "'" . str_replace("'", "'\\''", $value) . "'";
     }

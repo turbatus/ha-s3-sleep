@@ -1,0 +1,445 @@
+Menu="Utilities"
+Title="HA S3 sleep"
+Icon="ha-s3-sleep.png"
+---
+<?php
+
+/**
+ * Settings page. Everything is rendered from Schema so new options appear
+ * automatically; all POSTs carry the WebGUI CSRF token.
+ */
+
+$pluginDir = '/usr/local/emhttp/plugins/ha-s3-sleep';
+require_once $pluginDir . '/include/bootstrap.php';
+
+use HaS3Sleep\Config;
+use HaS3Sleep\Docker;
+use HaS3Sleep\Interfaces;
+use HaS3Sleep\Logger;
+use HaS3Sleep\Runner;
+use HaS3Sleep\Schema;
+use HaS3Sleep\State;
+use HaS3Sleep\Validator;
+use HaS3Sleep\Version;
+use HaS3Sleep\Vms;
+use HaS3Sleep\Web;
+
+$cfg = Config::load();
+$fields = Schema::fields();
+$sections = Schema::sections();
+$state = (new State())->read();
+$flash = Web::takeFlash();
+$csrf = Web::csrfToken();
+
+$runner = new Runner();
+$logger = Logger::fromConfig($cfg);
+$interfaces = new Interfaces($runner, $logger);
+$vms = new Vms($runner, $logger);
+$docker = new Docker($runner, $logger);
+
+try {
+    $nics = $interfaces->detect();
+} catch (Throwable $throwable) {
+    $nics = [];
+}
+
+try {
+    $vmList = $vms->list();
+} catch (Throwable $throwable) {
+    $vmList = ['ok' => false, 'error' => $throwable->getMessage(), 'vms' => []];
+}
+
+try {
+    $containerList = $docker->list();
+} catch (Throwable $throwable) {
+    $containerList = ['ok' => false, 'error' => $throwable->getMessage(), 'containers' => []];
+}
+
+$vmInclude = Web::selections('vm_include');
+$vmExclude = Web::selections('vm_exclude');
+$dockerInclude = Web::selections('docker_include');
+$dockerExclude = Web::selections('docker_exclude');
+$dockerOrder = Web::selections('docker_order');
+$httpToken = $cfg->secret('HTTP_TOKEN');
+$topics = [
+    'command' => $cfg->mqttPrefix() . '/sleep/set',
+    'state' => $cfg->mqttPrefix() . '/state',
+    'availability' => $cfg->mqttPrefix() . '/availability',
+    'macs' => $cfg->mqttPrefix() . '/macs',
+    'discovery' => $cfg->discoveryPrefix(),
+];
+
+$h = static function (mixed $value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+};
+
+$renderField = static function (string $key, array $field, Config $cfg) use ($h): void {
+    $type = (string) ($field['type'] ?? 'text');
+    $value = $cfg->get($key);
+    $label = (string) ($field['label'] ?? $key);
+    $help = (string) ($field['help'] ?? '');
+    $required = in_array($key, ['MQTT_HOST', 'API_KEY'], true);
+
+    echo '<dl>';
+    echo '<dt><label for="f_' . $h($key) . '">' . $h($label) . ($required ? ' *' : '') . '</label></dt>';
+    echo '<dd>';
+
+    if ($type === 'bool') {
+        echo '<select id="f_' . $h($key) . '" name="' . $h($key) . '">';
+        foreach (['yes' => 'Yes', 'no' => 'No'] as $option => $text) {
+            echo '<option value="' . $option . '"' . ($value === $option ? ' selected' : '') . '>' . $text . '</option>';
+        }
+        echo '</select>';
+    } elseif ($type === 'enum') {
+        echo '<select id="f_' . $h($key) . '" name="' . $h($key) . '">';
+        foreach ((array) ($field['options'] ?? []) as $option => $text) {
+            echo '<option value="' . $h($option) . '"' . ($value === (string) $option ? ' selected' : '') . '>' . $h($text) . '</option>';
+        }
+        echo '</select>';
+    } elseif ($type === 'int' || $type === 'port') {
+        echo '<input type="number" id="f_' . $h($key) . '" name="' . $h($key) . '" value="' . $h($value) . '"';
+        if (isset($field['min'])) {
+            echo ' min="' . $h($field['min']) . '"';
+        }
+        if (isset($field['max'])) {
+            echo ' max="' . $h($field['max']) . '"';
+        }
+        echo '>';
+        if (isset($field['suffix'])) {
+            echo ' <span class="ha3-suffix">' . $h($field['suffix']) . '</span>';
+        }
+    } else {
+        $placeholder = (string) ($field['placeholder'] ?? '');
+        echo '<input type="' . ($type === 'url' ? 'url' : 'text') . '" id="f_' . $h($key) . '" name="' . $h($key) . '" value="' . $h($value) . '"';
+        if ($placeholder !== '') {
+            echo ' placeholder="' . $h($placeholder) . '"';
+        }
+        echo '>';
+    }
+
+    echo '</dd>';
+
+    if ($help !== '') {
+        echo '<dd><blockquote class="inline_help">' . $h($help) . '</blockquote></dd>';
+    }
+
+    echo '</dl>';
+};
+
+$renderChecks = static function (array $items, string $field, array $selected, string $stateKey = 'state') use ($h): void {
+    if ($items === []) {
+        echo '<p class="ha3-muted">Nothing detected.</p>';
+
+        return;
+    }
+
+    echo '<div class="ha3-checks">';
+
+    foreach ($items as $item) {
+        if (!is_array($item) || !isset($item['name'])) {
+            continue;
+        }
+
+        $name = (string) $item['name'];
+        $detail = isset($item[$stateKey]) ? ' <span class="ha3-muted">(' . $h($item[$stateKey]) . ')</span>' : '';
+        echo '<label><input type="checkbox" name="' . $h($field) . '[]" value="' . $h($name) . '"'
+            . (in_array($name, $selected, true) ? ' checked' : '') . '> ' . $h($name) . $detail . '</label>';
+    }
+
+    echo '</div>';
+};
+?>
+
+<style>
+.ha3-wrap { max-width: 1100px; }
+.ha3-panel { border:1px solid #444; border-radius:4px; padding:12px 16px; margin:12px 0; background:rgba(0,0,0,.12); }
+.ha3-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:6px 18px; }
+.ha3-grid div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ha3-title { font-weight:bold; font-size:1.15em; margin-top:18px; border-bottom:1px solid #555; padding-bottom:4px; }
+.ha3-buttons { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.ha3-checks { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:2px 12px; max-height:220px; overflow:auto; }
+.ha3-checks label { white-space:nowrap; }
+.ha3-muted { color:#999; }
+.ha3-error { color:#f66; }
+.ha3-ok { color:#6c6; }
+.ha3-warn { color:#fc6; }
+.ha3-topics code { display:block; font-size:.9em; }
+.ha3-suffix { color:#999; }
+pre.ha3-log { max-height:260px; overflow:auto; background:#111; color:#ddd; padding:8px; font-size:12px; }
+table.ha3-nics { width:100%; border-collapse:collapse; }
+table.ha3-nics th, table.ha3-nics td { text-align:left; padding:4px 8px; border-bottom:1px solid #444; }
+</style>
+
+<div class="ha3-wrap">
+<?php if ($flash !== []): ?>
+    <div class="ha3-panel <?= $h($flash['status'] ?? 'ok') ?>">
+        <strong><?= $h($flash['message'] ?? '') ?></strong>
+        <?php if (!empty($flash['warnings'])): ?>
+            <ul>
+            <?php foreach ($flash['warnings'] as $key => $message): ?>
+                <li class="ha3-warn"><?= $h($key) ?>: <?= $h($message) ?></li>
+            <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <?php if (!empty($flash['errors'])): ?>
+            <ul>
+            <?php foreach ($flash['errors'] as $key => $message): ?>
+                <li class="ha3-error"><?= $h($key) ?>: <?= $h($message) ?></li>
+            <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<div class="ha3-panel" id="ha3-status">Loading status…</div>
+
+<form id="ha3-form" method="POST" action="/plugins/ha-s3-sleep/save.php">
+<input type="hidden" name="csrf_token" value="<?= $h($csrf) ?>">
+<input type="hidden" name="return" value="<?= $h($_SERVER['REQUEST_URI'] ?? '/Settings/HAS3sleep') ?>">
+
+<div class="ha3-title">Actions</div>
+<div class="ha3-panel">
+    <div class="ha3-buttons">
+        <input type="button" value="Test MQTT" onclick="ha3Action('test-mqtt')">
+        <input type="button" value="Test WoL (probe)" onclick="ha3Action('test-wol')">
+        <input type="button" value="Test stop/restore" onclick="ha3Action('test-cycle')">
+        <input type="button" value="Send test sleep" onclick="ha3Sleep()">
+        <input type="button" value="Restart daemon" onclick="ha3Action('restart')">
+        <input type="button" value="Clear stale lock" onclick="ha3Action('cancel')">
+        <input type="button" value="Recover workloads" onclick="ha3Action('recover')">
+        <input type="button" value="Remove HA discovery" onclick="ha3Action('remove-discovery')">
+        <input type="button" value="Rotate HTTP token" onclick="ha3RotateToken()">
+    </div>
+    <label><input type="checkbox" id="ha3-apply"> Apply changes for real (unchecked = dry run / probe only)</label>
+    <label style="margin-left:18px;"><input type="checkbox" id="ha3-force"> Force enabled pre-check overrides</label>
+    <p class="ha3-muted">Sleep requests respond before the host suspends. A test sleep with "Apply changes for real" unchecked only runs a dry run.</p>
+</div>
+
+<?php foreach ($sections as $sectionKey => $sectionTitle): ?>
+    <div class="ha3-title"><?= $h($sectionTitle) ?></div>
+    <div class="ha3-panel">
+    <?php foreach ($fields as $key => $field): ?>
+        <?php if (($field['section'] ?? '') !== $sectionKey) { continue; } ?>
+        <?php $renderField($key, $field, $cfg); ?>
+    <?php endforeach; ?>
+
+    <?php if ($sectionKey === 'mqtt'): ?>
+        <dl>
+            <dt><label for="f_MQTT_PASSWORD">Password</label></dt>
+            <dd><input type="password" id="f_MQTT_PASSWORD" name="MQTT_PASSWORD" value="" autocomplete="new-password" placeholder="Leave blank to keep the current password"></dd>
+            <dd><label><input type="checkbox" name="CLEAR_MQTT_PASSWORD" value="1"> Clear the stored password</label></dd>
+        </dl>
+        <div class="ha3-topics">
+            <span class="ha3-muted">Topics:</span>
+            <?php foreach ($topics as $name => $topic): ?>
+                <code><?= $h($name) ?>: <?= $h($topic) ?></code>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'http'): ?>
+        <dl>
+            <dt><label for="f_HTTP_TOKEN">Bearer token</label></dt>
+            <dd><input type="text" id="f_HTTP_TOKEN" value="<?= $h($httpToken) ?>" readonly onclick="this.select()"></dd>
+            <dd><blockquote class="inline_help">Send it as <code>Authorization: Bearer &lt;token&gt;</code> or <code>X-Token: &lt;token&gt;</code>. Stored in a 0600 file; rotate with the button above.</blockquote></dd>
+        </dl>
+        <p class="ha3-muted">Endpoints: <code>POST /sleep</code> and <code>GET /status</code> on <?= $h($cfg->get('HTTP_BIND')) ?>:<?= $h($cfg->get('HTTP_PORT')) ?>.</p>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'api'): ?>
+        <dl>
+            <dt><label for="f_API_KEY">API key</label></dt>
+            <dd><input type="password" id="f_API_KEY" name="API_KEY" value="" autocomplete="new-password" placeholder="Leave blank to keep the current key"></dd>
+            <dd><label><input type="checkbox" name="CLEAR_API_KEY" value="1"> Clear the stored key</label></dd>
+            <dd><blockquote class="inline_help">Read-only status from the local Unraid API. The plugin never mutates Unraid through the API in v1.</blockquote></dd>
+        </dl>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'vms'): ?>
+        <div id="ha3-vm-exclude">
+            <p>Excluded from "All running VMs":</p>
+            <?php $renderChecks($vmList['vms'] ?? [], 'VM_EXCLUDE', $vmExclude); ?>
+            <?php if (!($vmList['ok'] ?? false)): ?><p class="ha3-warn"><?= $h($vmList['error'] ?? '') ?></p><?php endif; ?>
+        </div>
+        <div id="ha3-vm-include" style="display:none;">
+            <p>Included when "Only the selected VMs" is chosen:</p>
+            <?php $renderChecks($vmList['vms'] ?? [], 'VM_INCLUDE', $vmInclude); ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'docker'): ?>
+        <div id="ha3-docker-exclude">
+            <p>Excluded from "All running containers":</p>
+            <?php $renderChecks($containerList['containers'] ?? [], 'DOCKER_EXCLUDE', $dockerExclude); ?>
+            <?php if (!($containerList['ok'] ?? false)): ?><p class="ha3-warn"><?= $h($containerList['error'] ?? '') ?></p><?php endif; ?>
+        </div>
+        <div id="ha3-docker-include" style="display:none;">
+            <p>Included when "Only the selected containers" is chosen:</p>
+            <?php $renderChecks($containerList['containers'] ?? [], 'DOCKER_INCLUDE', $dockerInclude); ?>
+        </div>
+        <dl>
+            <dt><label for="f_DOCKER_ORDER">Start order</label></dt>
+            <dd><input type="text" id="f_DOCKER_ORDER" name="DOCKER_ORDER" value="<?= $h(implode(', ', $dockerOrder)) ?>" placeholder="name1, name2, name3"></dd>
+            <dd><blockquote class="inline_help">Containers are stopped in reverse order and started in this order. Unlisted containers follow Unraid's autostart order.</blockquote></dd>
+        </dl>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'wol'): ?>
+        <table class="ha3-nics">
+            <thead><tr><th>Use</th><th>Interface</th><th>MAC</th><th>Driver</th><th>WoL supported</th><th>Current</th></tr></thead>
+            <tbody>
+            <?php if ($nics === []): ?>
+                <tr><td colspan="6" class="ha3-muted">No physical interfaces detected.</td></tr>
+            <?php endif; ?>
+            <?php
+            $selectedNics = $cfg->interfaces();
+            $autoNics = [];
+            foreach ($nics as $nic) {
+                if (in_array('g', (array) ($nic['wol_supported'] ?? []), true)) {
+                    $autoNics[] = (string) $nic['name'];
+                }
+            }
+            $activeNics = $selectedNics !== [] ? $selectedNics : $autoNics;
+            foreach ($nics as $nic):
+                $name = (string) ($nic['name'] ?? '');
+            ?>
+                <tr>
+                    <td><input type="checkbox" name="WOL_PICK[]" value="<?= $h($name) ?>"<?= in_array($name, $activeNics, true) ? ' checked' : '' ?>></td>
+                    <td><?= $h($name) ?></td>
+                    <td><?= $h($nic['mac'] ?? '') ?></td>
+                    <td><?= $h($nic['driver'] ?? '') ?></td>
+                    <td><?= $h(implode(', ', (array) ($nic['wol_supported'] ?? []))) ?></td>
+                    <td><?= $h($nic['wol_current'] ?? '') ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+
+    <?php if ($sectionKey === 'logging'): ?>
+        <div class="ha3-buttons">
+            <input type="button" value="Refresh log" onclick="ha3Log()">
+            <input type="button" value="Download RAM log" onclick="location.href='/plugins/ha-s3-sleep/download.php'">
+            <input type="button" value="Download persistent log" onclick="location.href='/plugins/ha-s3-sleep/download.php?persistent=1'">
+        </div>
+        <pre class="ha3-log" id="ha3-log">Loading log…</pre>
+    <?php endif; ?>
+    </div>
+<?php endforeach; ?>
+
+<dl>
+    <dt>&nbsp;</dt>
+    <dd>
+        <input type="submit" name="#apply" value="Apply">
+        <input type="button" value="Done" onclick="done()">
+    </dd>
+</dl>
+</form>
+
+<div class="ha3-panel">
+    <strong>Version:</strong> <?= $h(Version::VERSION) ?>
+    &nbsp; <span class="ha3-muted">PHP daemon, no Python or Composer required at runtime.</span>
+</div>
+</div>
+
+<script>
+(function () {
+    var csrf = <?= json_encode($csrf) ?>;
+    var base = '/plugins/ha-s3-sleep/';
+
+    function post(action, extra, done) {
+        var data = $.extend({
+            action: action,
+            csrf_token: csrf,
+            apply: $('#ha3-apply').is(':checked') ? 1 : 0,
+            force: $('#ha3-force').is(':checked') ? 1 : 0
+        }, extra || {});
+
+        $.post(base + 'action.php', data, function (response) {
+            if (done) { done(response); return; }
+            alert((response.ok ? 'OK: ' : 'Error: ') + (response.message || response.error || JSON.stringify(response)));
+            ha3Status();
+        }, 'json').fail(function (xhr) {
+            alert('Request failed: ' + xhr.status + ' ' + xhr.responseText);
+        });
+    }
+
+    window.ha3Action = function (action) { post(action); };
+
+    window.ha3Sleep = function () {
+        if (!confirm('Send a sleep request to this server? It will suspend when the delay expires.')) { return; }
+        post('test-sleep', {confirm: 1});
+    };
+
+    window.ha3RotateToken = function () {
+        post('rotate-token', {}, function (response) {
+            if (response.ok && response.token) {
+                $('#f_HTTP_TOKEN').val(response.token);
+                alert('New token: ' + response.token + '\nCopy it now; it is not shown again.');
+            } else {
+                alert(response.error || 'Could not rotate the token.');
+            }
+        });
+    };
+
+    window.ha3Status = function () {
+        $.getJSON(base + 'status.php', function (data) {
+            var s = data.state || {};
+            var d = data.daemon || {};
+            var rows = [
+                ['Daemon', d.supervisor ? 'running' : 'stopped'],
+                ['MQTT client', d.mqtt ? 'running' : 'stopped'],
+                ['HTTP client', d.http ? 'running' : 'stopped'],
+                ['MQTT broker', s.mqtt_connected ? 'connected' : 'disconnected'],
+                ['Listener', s.listener || 'offline'],
+                ['Stage', s.stage || 'idle'],
+                ['Pending', s.pending ? 'yes' : 'no'],
+                ['Array', s.array_state || 'unknown'],
+                ['Last wake', s.last_wake || '-'],
+                ['Sleep duration', (s.sleep_duration_s || 0) + ' s'],
+                ['Last refusal', s.last_refusal_reason || '-'],
+                ['Request', s.request_id || '-']
+            ];
+            var html = '<div class="ha3-grid">';
+            for (var i = 0; i < rows.length; i++) {
+                html += '<div><strong>' + $('<div>').text(rows[i][0]).html() + ':</strong> ' + $('<div>').text(rows[i][1]).html() + '</div>';
+            }
+            html += '</div>';
+            $('#ha3-status').html(html);
+        });
+    };
+
+    window.ha3Log = function () {
+        $.get(base + 'log.php?lines=200', function (text) {
+            $('#ha3-log').text(text);
+        }, 'text');
+    };
+
+    $(function () {
+        var selectionMap = {
+            f_VM_SELECTION: ['#ha3-vm-exclude', '#ha3-vm-include', 'selected'],
+            f_DOCKER_SELECTION: ['#ha3-docker-exclude', '#ha3-docker-include', 'selected']
+        };
+
+        function syncSelection() {
+            $.each(selectionMap, function (id, targets) {
+                var selected = $('#' + id).val() === targets[2];
+                $(targets[0]).toggle(!selected);
+                $(targets[1]).toggle(selected);
+            });
+        }
+
+        $('#f_VM_SELECTION, #f_DOCKER_SELECTION').on('change', syncSelection);
+        syncSelection();
+
+        $('input[name="WOL_PICK[]"]').on('change', function () {
+            var names = $('input[name="WOL_PICK[]"]:checked').map(function () { return this.value; }).get();
+            $('#f_WOL_INTERFACES').val(names.join(', '));
+        });
+
+        ha3Status();
+        ha3Log();
+        setInterval(ha3Status, 5000);
+    });
+})();
+</script>

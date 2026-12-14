@@ -1,0 +1,92 @@
+﻿<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name        "ha-s3-sleep">
+<!ENTITY author      "turbatus">
+<!ENTITY version     "2026.12.14">
+<!ENTITY sha256      "e40636f66b27bb399077c5c284f7c7990cc226f3e09bff27805b8266d6171063">
+<!ENTITY txz         "ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
+<!ENTITY txzURL      "https://github.com/turbatus/ha-s3-sleep/releases/download/2026.12.14/ha-s3-sleep-package-2026.12.14-x86_64-1.txz">
+<!ENTITY github      "turbatus/ha-s3-sleep">
+<!ENTITY launch      "Settings/HAS3sleep">
+<!ENTITY pluginURL   "https://raw.githubusercontent.com/&github;/main/ha-s3-sleep.plg">
+<!ENTITY pluginLOC   "/boot/config/plugins/&name;">
+<!ENTITY emhttpLOC   "/usr/local/emhttp/plugins/&name;">
+<!ENTITY packageName "&name;-package-&version;-x86_64-1">
+]>
+
+<PLUGIN name="&name;"
+        author="&author;"
+        version="&version;"
+        launch="&launch;"
+        pluginURL="&pluginURL;"
+        icon="moon"
+        min="7.4.0"
+        support="https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/"
+        project="https://github.com/&github;"
+        readme="https://github.com/&github;#readme">
+
+<CHANGES>
+### &version;
+- Initial release: MQTT/HTTP sleep requests, WoL arming, S3 suspend and optional VM/Docker stop and restore.
+- Requires Unraid 7.4 or newer. PHP 8.4 runtime with vendored php-mqtt/client; no Python or Composer needed.
+</CHANGES>
+
+<!-- Refuse older Unraid releases before touching the filesystem. -->
+<FILE Run="/bin/bash" Method="install">
+<INLINE>
+set -e
+current=$(sed -n 's/.*version="\([^"]*\)".*/\1/p' /etc/unraid-version 2>/dev/null | head -1)
+if [ -n "$current" ] &amp;&amp; [ "$(printf '%s\n%s\n' 7.4.0 "$current" | sort -V | head -1)" != "7.4.0" ]; then
+  echo "HA S3 sleep requires Unraid 7.4.0 or newer (found $current)." &gt;&amp;2
+  exit 1
+fi
+mkdir -p &pluginLOC;
+rm -f $(ls &pluginLOC;/&name;-package-*.txz 2>/dev/null | grep -v '&txz;') 2>/dev/null || true
+exit 0
+</INLINE>
+</FILE>
+
+<!-- Main package. The SHA256 is rewritten by tools/build.sh. -->
+<FILE Name="&pluginLOC;/&txz;" Run="upgradepkg --install-new">
+<URL>&txzURL;</URL>
+<SHA256>&sha256;</SHA256>
+</FILE>
+
+<!-- First-run configuration, links, watchdog and daemon start. -->
+<FILE Run="/bin/bash" Method="install">
+<INLINE>
+set -e
+mkdir -p &pluginLOC;
+if [ ! -f &pluginLOC;/&name;.cfg ]; then
+  cp &emhttpLOC;/default.cfg &pluginLOC;/&name;.cfg
+fi
+touch &pluginLOC;/secrets.cfg
+chmod 600 &pluginLOC;/secrets.cfg
+chmod +x &emhttpLOC;/scripts/* 2>/dev/null || true
+ln -sf &emhttpLOC;/scripts/rc.ha-s3-sleep /etc/rc.d/rc.ha-s3-sleep
+if [ ! -f /etc/cron.d/&name; ]; then
+  printf '*/5 * * * * root %s/scripts/ha-s3-sleep-watchdog >/dev/null 2>&amp;1\n' '&emhttpLOC;' > /etc/cron.d/&name;
+fi
+&emhttpLOC;/scripts/ha-s3-sleep start || true
+echo "HA S3 sleep &version; installed. Open Settings -> HA S3 sleep to configure your broker."
+exit 0
+</INLINE>
+</FILE>
+
+<!-- Clean uninstall: stop, clear retained discovery/availability, remove files. -->
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+set +e
+&emhttpLOC;/scripts/ha-s3-sleep stop >/dev/null 2>&amp;1
+php &emhttpLOC;/cli.php mqtt-remove >/dev/null 2>&amp;1
+rm -f /etc/rc.d/rc.ha-s3-sleep
+rm -f /etc/cron.d/&name;
+removepkg &packageName; >/dev/null 2>&amp;1
+if grep -Eq "^PURGE_ON_UNINSTALL='?yes'?" &pluginLOC;/&name;.cfg 2>/dev/null; then
+  rm -rf &pluginLOC;
+fi
+exit 0
+</INLINE>
+</FILE>
+
+</PLUGIN>

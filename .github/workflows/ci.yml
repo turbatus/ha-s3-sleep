@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: openssl, sockets, mbstring, json, curl
+          coverage: none
+
+      - name: Lint PHP and page files
+        run: |
+          find src tools -type f \( -name '*.php' -o -name '*.page' \) -print0 | xargs -0 -n1 php -l
+
+      - name: Run PHP tests
+        run: php tests/run.php
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck src/scripts/ha-s3-sleep src/scripts/rc.ha-s3-sleep src/scripts/ha-s3-sleep-watchdog src/event/started src/event/stopping tools/build.sh
+
+      - name: Validate the PLG XML
+        run: |
+          sudo apt-get install -y libxml2-utils
+          xmllint --noout ha-s3-sleep.plg
+
+      - name: Verify the committed artifact checksum
+        run: |
+          TXZ=$(find dist -maxdepth 1 -name '*.txz' | head -1)
+          EXPECTED=$(sed -n 's/.*<SHA256>\([^<]*\)<\/SHA256>.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          ACTUAL=$(sha256sum "$TXZ" | awk '{print $1}')
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+          ! grep -q '__VERSION__\|__SHA256__\|__TXZ_FILE__\|__TXZ_URL__' ha-s3-sleep.plg
+
+      - name: Verify the build script produces a consistent package
+        run: |
+          bash tools/build.sh
+          TXZ=$(find dist -maxdepth 1 -name '*.txz' | head -1)
+          EXPECTED=$(sed -n 's/.*<SHA256>\([^<]*\)<\/SHA256>.*/\1/p' dist/ha-s3-sleep.plg | head -1)
+          ACTUAL=$(sha256sum "$TXZ" | awk '{print $1}')
+          test "$EXPECTED" = "$ACTUAL"
+          xmllint --noout dist/ha-s3-sleep.plg
+          git checkout -- ha-s3-sleep.plg

@@ -1,92 +1,72 @@
 # HA S3 sleep
 
-An Unraid 7.4+ plugin that lets Home Assistant put the server to sleep to S3
-(STR) and wake it again with Wake-on-LAN.
-
-The plugin listens on MQTT (primary) and optionally HTTP for a sleep command,
-runs configurable safety pre-checks, prepares Wake-on-LAN, optionally pauses or
-stops VMs and Docker containers, suspends the host, and restores everything
-after wake.
-
-> **Status:** implementation in progress. No release yet. See `PLAN.md` for the
-> design and the current TODO.
-
-## Features
-
-- MQTT command topic with Home Assistant MQTT Discovery (button, binary sensor,
-  sensors) and retained availability/state.
-- Optional token-protected HTTP API (`POST /sleep`, `GET /status`), bound to
-  localhost by default.
-- Wake-on-LAN setup and verification with `ethtool`, re-applied after resume.
-  Physical interfaces are detected automatically; bridge and bond members are
-  handled; MAC addresses are published to Home Assistant.
-- Safety pre-checks: parity check / rebuild, mover, heavy disk writes.
-  Each can refuse or wait, with an explicit force override.
-- Optional VM handling (`pause`, `shutdown`, `hibernate`) and Docker handling
-  (`stop`, `pause`) with state recording, ordering, timeouts and rollback.
-  Only workload the plugin stopped is restored.
-- Standard Unraid settings page under **Settings → Utilities**, CSRF-protected,
-  with live VM/container/interface lists, connection tests, dry-run tests, a
-  log viewer and a debug mode.
-- Bash supervisor with crash restart, boot start, and a clean uninstall that
-  removes retained discovery/availability topics.
+An Unraid 7.4+ plugin that suspends the server to S3 when Home Assistant publishes an MQTT command. It arms Wake-on-LAN first, optionally stops VMs and Docker containers around the sleep, and restores them after wake.
 
 ## Requirements
 
-- Unraid **7.4.0 or newer**.
-- PHP 8.0+ CLI with `pcntl`, `posix`, `sockets`, `openssl` and `json`
-  (stock Unraid 7.4 ships PHP 8.4 with all of them).
-- `ethtool`, `hdparm`, `virsh`, `docker` (stock Unraid).
-- Home Assistant with an MQTT broker for the primary transport.
+- **Unraid 7.4.0 or newer** — the plugin refuses to install on older releases.
+- A kernel sleep state of `mem` (`cat /sys/power/state`).
+- At least one physical NIC whose driver supports Wake-on-LAN magic packets.
+- An MQTT broker reachable while the server is asleep. **Do not run the broker in a VM or container that this plugin stops.** See [Home Assistant integration](docs/home-assistant.md).
 
-The plugin has **no** Python, Composer, `pip` or network dependency at runtime.
-The MQTT client libraries are vendored.
+The runtime is the stock PHP 8.4 CLI. The MQTT client is vendored; no Python, Composer, pip or network access is needed at install or runtime.
 
-## Installation
+## Install
 
-1. Download the latest `ha-s3-sleep.plg` from
-   [Releases](https://github.com/turbatus/ha-s3-sleep/releases).
-2. In Unraid, open **Plugins → Install Plugin** and paste the URL of the `.plg`
-   file (or the GitHub release asset URL).
-3. Open **Settings → Utilities → HA S3 sleep** and configure MQTT, then enable
-   the service.
+1. In Unraid, go to **Plugins → Install Plugin**.
+2. Paste `https://raw.githubusercontent.com/turbatus/ha-s3-sleep/main/ha-s3-sleep.plg`.
+3. Open **Settings → HA S3 sleep** (icon: crescent moon).
+4. Set the MQTT broker host, port, credentials and TLS options. Leave the topic prefix at `unraid/<hostname>` unless you need something else.
+5. Click **Test MQTT**, then **Apply**. The daemon restarts automatically.
+6. In Home Assistant, accept the discovered device **HA S3 sleep**. The Sleep button publishes `PRESS` to `<prefix>/sleep/set`.
 
-Wake-on-LAN must be enabled in the BIOS/UEFI, and the NIC must keep power in
-S3/S5 (disable ErP/EuP if WoL does not work). Some boards only wake from S5,
-not S3, or vice versa.
+Optional HTTP control is off by default. When enabled, a bearer token is generated on first save and shown in the settings page. Only `POST /sleep` and `GET /status` exist.
 
-## Safety
+## What happens on a sleep request
 
-Suspending a server is disruptive. The plugin:
+1. A 10 second configurable delay gives you time to cancel.
+2. Configurable pre-checks: parity/sync activity, mover, heavy disk writes. Each can refuse, wait, or be force-overridden per check.
+3. VMs are paused/shutdown/managed-saved, then containers are stopped in reverse start order (both disabled by default).
+4. Filesystems are flushed and disks are given time to spin down.
+5. `ethtool -s <iface> wol g` is applied and verified on selected interfaces.
+6. `mem` is written to `/sys/power/state`; the same call returns on wake.
+7. WoL is re-applied, the network is given time to return, and workloads are restored in the original order.
 
-- refuses to sleep while a parity check, rebuild, or mover is running unless
-  that check is explicitly forced;
-- verifies `mem` is a supported `/sys/power/state` target before writing to it;
-- verifies Wake-on-LAN is armed before suspending (configurable);
-- records which VMs/containers it stopped and restores only those;
-- rolls back by default if a stop step fails;
-- supports a full dry run from the settings page.
+Any failure before suspend rolls back what was stopped. A crash leaves a record in `/var/local/ha-s3-sleep/workloads.json`, restored on the next daemon start. This record cannot survive a power loss while suspended: a host that loses power must be restored manually.
 
-The Unraid array is **not** stopped in v1. Array stop/start is planned for a
-later release.
+## Safe defaults
 
-## Home Assistant
+MQTT discovery on; HTTP off and bound to `127.0.0.1`; Unraid API off; VM/Docker handling off; array stop/start not implemented in v1; debug logging off; persistent log off; WoL armed and required.
 
-Example YAML for a dashboard button, an automation, `rest_command`, a
-`wake_on_lan` switch and a ping sensor lives in
-[`examples/home-assistant/`](examples/home-assistant/README.md).
+## CLI
 
-With discovery enabled, the plugin creates a **Sleep** button and status
-sensors under the Unraid device. Pressing the button publishes `PRESS` to
-`<prefix>/sleep/set`.
+```
+cli.php status                  JSON status, daemon processes and topics
+cli.php interfaces              detected NICs, MACs and WoL support
+cli.php test-wol [--apply]      probe or actually arm WoL
+cli.php sleep [--force] [--dry-run]
+cli.php test-cycle [--apply]    stop/restore without suspending
+cli.php recover                 restore workloads left by an interrupted run
+cli.php cancel                  clear a stale lock
+cli.php config                  validate the saved configuration
+cli.php mqtt-remove             remove HA discovery and retained availability
+```
 
-## Troubleshooting
+Set `HA_S3_SLEEP_DRY_RUN=1` in the daemon environment to make every transport dry-run by default. Dry runs never write to `/sys/power/state`, never call `ethtool -s`, and never mutate VMs or containers.
 
-See [`docs/troubleshooting.md`](docs/troubleshooting.md) and the built-in log
-viewer (enable debug logging for verbose output). A frequent cause of failed
-wake-ups is BIOS WoL being disabled or the NIC losing power in S3.
+## Files
 
-## License
+- Config: `/boot/config/plugins/ha-s3-sleep/ha-s3-sleep.cfg`
+- Secrets: `/boot/config/plugins/ha-s3-sleep/secrets.cfg` (`0600`)
+- Runtime state and workload record: `/var/local/ha-s3-sleep/`
+- Locks and PID files: `/var/run/ha-s3-sleep/`
+- RAM log: `/var/log/ha-s3-sleep.log`
+- Optional persistent log: flash config directory, strictly capped
 
-MIT. Vendored libraries retain their own MIT licenses; see
-`src/vendor/LICENSES/`.
+## Uninstall
+
+Uninstall stops the daemon, removes HA discovery entities and the retained availability message, and removes the package, rc link and cron entry. Configuration is kept. Set `PURGE_ON_UNINSTALL='yes'` in the config first to delete the flash config directory too.
+
+## Support and license
+
+Support URL is a placeholder (`https://forums.unraid.net/topic/REPLACE-WITH-SUPPORT-THREAD/`) and must be replaced before submitting to Community Applications. Project: <https://github.com/turbatus/ha-s3-sleep>. Licensed under MIT; vendored library licences are in `src/vendor/LICENSES/`.

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Run by Unraid before the array stops: never suspend mid-shutdown.
+set -euo pipefail
+
+exec /usr/local/emhttp/plugins/ha-s3-sleep/scripts/ha-s3-sleep stop

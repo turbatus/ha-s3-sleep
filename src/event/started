@@ -1,0 +1,19 @@
+#!/bin/bash
+# Run by Unraid when the array starts: ensure links/cron exist and start the daemon.
+set -euo pipefail
+
+PLUGIN_DIR=/usr/local/emhttp/plugins/ha-s3-sleep
+CONFIG_DIR=/boot/config/plugins/ha-s3-sleep
+
+mkdir -p "$CONFIG_DIR"
+touch "$CONFIG_DIR/secrets.cfg"
+chmod 600 "$CONFIG_DIR/secrets.cfg"
+
+ln -sf "$PLUGIN_DIR/scripts/rc.ha-s3-sleep" /etc/rc.d/rc.ha-s3-sleep
+
+if [[ ! -f /etc/cron.d/ha-s3-sleep ]]; then
+    printf '*/5 * * * * root %s/scripts/ha-s3-sleep-watchdog >/dev/null 2>&1\n' "$PLUGIN_DIR" > /etc/cron.d/ha-s3-sleep
+fi
+
+chmod +x "$PLUGIN_DIR"/scripts/* 2>/dev/null || true
+"$PLUGIN_DIR/scripts/ha-s3-sleep" start
