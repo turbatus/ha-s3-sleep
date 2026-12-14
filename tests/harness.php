@@ -168,6 +168,12 @@ function resetRuntimeFiles(): void
         Paths::logFile() . '.1',
         Paths::persistLogFile(),
         Paths::persistLogFile() . '.1',
+        Paths::vmInclude(),
+        Paths::vmExclude(),
+        Paths::dockerInclude(),
+        Paths::dockerExclude(),
+        Paths::dockerOrder(),
+        Paths::discoveryTopics(),
     ] as $file) {
         Fs::remove($file);
     }
